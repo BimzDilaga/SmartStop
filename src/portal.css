@@ -1,4 +1,11 @@
-.portal { min-height: 100svh; background: #f3f7fa; color: #172d40; }
+.portal {
+    min-height: 100svh;
+    color: #172d40;
+}
+
+.portal:not(.portal-profile) {
+    background: #f3f7fa;
+}
 .mast, .portal footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px max(5vw, calc((100vw - 1080px) / 2)); background: white; }
 .mast { border-bottom: 1px solid #dce4ea; }
 .account-link { padding: 10px 20px; border-radius: 10px; background: #006d9e; color: white; text-decoration: none; }
@@ -55,4 +62,211 @@
   .hero-trip > div { padding: 18px; }
   .trip-fields, .station-grid { grid-template-columns: 1fr; gap: 0; }
   .service-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+}
+
+/* =================================
+   SMARTSTOP PROFILE PAGE
+================================= */
+
+.portal.portal-profile {
+    position: relative;
+    isolation: isolate;
+    min-height: 100svh;
+    background: #087cb5;
+    color: #ffffff;
+    overflow-x: clip;
+}
+
+/* Background sama seperti Beranda */
+
+.portal-profile::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+
+    background:
+        linear-gradient(
+            transparent 12%,
+            #087cb5 70%
+        ),
+        url("../assets/transit-city.jpeg")
+        center top / 100% auto no-repeat;
+
+    opacity: 0.08;
+}
+
+.portal-profile.landing-pelajar::before,
+.portal-profile.landing-mahasiswa::before {
+    opacity: 0.2;
+}
+
+/* Jarak konten dengan navbar */
+
+.portal-profile .portal-body {
+    width: min(1080px, calc(100% - 64px));
+    margin: 0 auto;
+    padding: 146px 0 64px;
+    min-height: calc(100svh - 80px);
+}
+
+/* Judul halaman */
+
+.portal-profile h1 {
+    color: #ffffff;
+    font-size: clamp(32px, 4vw, 52px);
+    font-weight: 750;
+    letter-spacing: -2px;
+    margin: 24px 0 32px;
+}
+
+.portal-profile h1:focus {
+    outline: none;
+}
+
+.portal-profile .context {
+    color: #dbf3ff;
+    margin-bottom: 16px;
+}
+
+.portal-profile .context span {
+    color: #ffffff;
+    border-color: #80cdeb;
+}
+
+.portal-profile .portal-body > a {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+/* Card profil */
+
+.portal-profile .surface {
+    background: #ffffff;
+    color: #142235;
+    border: 1px solid #c4deec;
+    border-radius: 16px;
+    padding: 32px;
+    margin: 0 0 24px;
+    box-shadow: 0 8px 30px #003e5e26;
+}
+
+.portal-profile .surface h2 {
+    color: #193c4e;
+    font-size: 28px;
+    letter-spacing: -1px;
+    margin-bottom: 12px;
+}
+
+.portal-profile .surface p {
+    margin: 12px 0;
+}
+
+.portal-profile .surface a {
+    color: #087cb5;
+    font-weight: 600;
+}
+
+/* Menyamakan lebar formulir verifikasi */
+
+.portal-profile .portal-body > section {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 24px 0 0;
+}
+
+.portal-profile .portal-body > section > div {
+    width: 100%;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px #003e5e26;
+}
+
+.portal-profile .portal-body > section h2 {
+    font-size: 28px;
+    letter-spacing: -1px;
+    margin-bottom: 12px;
+}
+
+.portal-profile .portal-body > section h3 {
+    font-size: 20px;
+}
+
+.portal-profile .portal-body > section p {
+    line-height: 1.6;
+    margin: 8px 0;
+}
+
+/* Tombol dan input */
+
+.portal-profile input,
+.portal-profile select,
+.portal-profile textarea {
+    font-family: inherit;
+}
+
+.portal-profile input:focus,
+.portal-profile select:focus,
+.portal-profile textarea:focus {
+    outline: 2px solid #2ebcf1;
+    outline-offset: 2px;
+}
+
+.portal-profile .outline {
+    border: 1px solid #b9ccda;
+    color: #087cb5;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.portal-profile .outline:hover {
+    background: #eaf5fa;
+}
+
+/* Footer */
+
+.portal-profile footer {
+    background: transparent;
+    color: #dbf3ff;
+    border-top: 1px solid #80cdeb;
+}
+
+/* Tampilan mobile */
+
+@media (max-width: 800px) {
+
+    .portal-profile::before {
+        background-size: auto 100%;
+    }
+
+    .portal-profile .portal-body {
+        width: calc(100% - 40px);
+        padding-top: 110px;
+        padding-bottom: 40px;
+    }
+
+    .portal-profile h1 {
+        font-size: 34px;
+        letter-spacing: -1px;
+        margin: 20px 0 24px;
+    }
+
+    .portal-profile .surface {
+        padding: 20px;
+    }
+
+    .portal-profile .surface h2,
+    .portal-profile .portal-body > section h2 {
+        font-size: 24px;
+    }
+
+    .portal-profile .portal-body > section > div {
+        padding: 20px !important;
+    }
+
+    .portal-profile footer {
+        padding: 20px;
+        font-size: 12px;
+    }
 }

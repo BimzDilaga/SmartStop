@@ -9,6 +9,7 @@ import { createTicketDraft } from "./ticketModel.js";
 import { advanceDemoFleet, createDemoFleet, busLocation } from "./fleet.js";
 import { smartStopApi } from "./services/smartstopApi.js";
 import { normalizeFleetSnapshot } from "./services/fleetAdapter.js";
+import PassengerVerification from "./PassengerVerification.jsx";
 import "./portal.css";
 
 const pageNames = {
@@ -124,7 +125,14 @@ export default function Portal({ name, category, onLogout, fleetSource = configu
   if (page === "infrastruktur") return <InfrastructurePage name={name} category={category} fleet={fleet} isDemo={!fleetSource} />;
   if (page === "tiket") return <TicketPage name={name} category={category} draft={ticketDraft} setDraft={setTicketDraft} setTrip={setTrip} onReview={record => { setOrder(record); location.hash = "pembayaran"; }} />;
   if (page === "pembayaran" || page === "struk") return <TicketCheckout key={page} name={name} category={category} page={page} order={order} receipt={receipt} onComplete={record => { setReceipt(record); setOrder(null); location.hash = "struk"; }} />;
-  return <div className="portal portal-secondary">
+  return <div
+    className={"portal portal-secondary" + (
+        page === "profil"
+            ? " portal-profile landing landing-" + category
+            : ""
+    )}
+    data-category={category}
+>
     <SiteHeader name={name} category={category} activePage={page} />
     <div className="portal-body" key={page}>
       <p className="context">Purbalingga ↔ Purwokerto <span>Data contoh</span></p>
@@ -133,7 +141,42 @@ export default function Portal({ name, category, onLogout, fleetSource = configu
       {page === "lapor" && <form className="surface" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);setReports([...reports,{stop:data.get("stop"),issue:data.get("issue")}]);e.currentTarget.reset();}}>
         <h2>Laporan halte</h2><label>Lokasi<select name="stop">{stops.map(s=><option key={s}>{s}</option>)}</select></label><label>Kendala<textarea name="issue" required maxLength="1000" rows="3"/></label>
         <button className="go">Simpan laporan demo</button><div role="status">{reports.length>0 && <h3>Laporan demo tersimpan sementara</h3>}{reports.map((r,i)=><p key={i}><strong>{r.stop}</strong> · {r.issue}</p>)}</div></form>}
-      {page === "profil" && <article className="surface">{name ? <><h2>{name}</h2><p>Akun {label} · sesi demo</p><a href="#struk">Lihat tiket terakhir →</a><p><button className="outline" onClick={onLogout}>Keluar</button></p></> : <a href="#masuk">Login untuk melihat profil</a>}</article>}
+     {page === "profil" && (
+    <>
+        <article className="surface">
+            {name ? (
+                <>
+                    <h2>{name}</h2>
+
+                    <p>
+                        Akun {category === "mahasiswa"
+                            ? "Mahasiswa"
+                            : label}
+                    </p>
+
+                    <a href="#struk">
+                        Lihat tiket terakhir →
+                    </a>
+
+                    <p>
+                        <button
+                            className="outline"
+                            onClick={onLogout}
+                        >
+                            Keluar
+                        </button>
+                    </p>
+                </>
+            ) : (
+                <a href="#masuk">
+                    Login untuk melihat profil
+                </a>
+            )}
+        </article>
+
+        {name && <PassengerVerification />}
+    </>
+)}
     </div><footer>SmartStop <span>Pesan · Naik · Sampai</span></footer>
   </div>;
 }
