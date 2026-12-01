@@ -57,6 +57,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/penumpang/verifikasi", passengerVerificationRoutes);
 app.use("/api/penumpang/inbox", inboxRoutes);
 app.use("/api/sopir", driverRoutes);
+app.use("/api/layanan", require("./routes/mobileServiceRoutes"));
 
 // API Halte
 app.get("/api/halte", async (req, res) => {
@@ -105,6 +106,90 @@ app.get("/api/tarif", async (req, res) => {
     }
 });
 
+app.get("/api/rute/cari", async (req, res) => {
+    try {
+        const { asal, tujuan } = req.query;
+
+        if (
+            typeof asal !== "string" ||
+            typeof tujuan !== "string" ||
+            !asal || !tujuan ||
+            asal === tujuan
+        ) {
+            return res.status(400).json({
+                message: "Halte asal dan tujuan tidak valid"
+            });
+        }
+
+        const [rows] = await db.execute(`
+            SELECT
+                r.id,
+                r.name AS route_name,
+                r.direction,
+                h.id AS stop_id,
+                h.name AS stop_name,
+                h.active AS stop_active,
+                rh.urutan
+            FROM rute r
+            JOIN rute_halte a
+                ON a.route_id = r.id
+            JOIN rute_halte b
+                ON b.route_id = r.id
+            JOIN rute_halte rh
+                ON rh.route_id = r.id
+            JOIN halte h
+                ON h.id = rh.stop_id
+            WHERE r.active = TRUE
+                AND r.status = 'Aktif'
+                AND a.stop_id = ?
+                AND b.stop_id = ?
+                AND a.urutan < b.urutan
+                AND rh.urutan BETWEEN
+                    a.urutan AND b.urutan
+            ORDER BY r.id, rh.urutan
+        `, [asal, tujuan]);
+
+        const routes = new Map();
+
+        for (const row of rows) {
+            if (!routes.has(row.id)) {
+                routes.set(row.id, {
+                    id: row.id,
+                    name: row.route_name,
+                    direction: row.direction,
+                    available: true,
+                    stops: []
+                });
+            }
+
+            const route = routes.get(row.id);
+
+            if (!row.stop_active) {
+                route.available = false;
+            }
+
+            route.stops.push({
+                id: row.stop_id,
+                name: row.stop_name,
+                urutan: row.urutan
+            });
+        }
+
+        res.json({
+            data: [...routes.values()]
+                .filter(r => r.available)
+                .map(({ available, ...route }) => route)
+        });
+
+    } catch (error) {
+        console.error(error.message);
+
+        res.status(500).json({
+            message: "Gagal mencari rute"
+        });
+    }
+});
+app.use("/api/penumpang/bus", require("./routes/passengerBusRoutes"));
 // Endpoint tidak ditemukan
 // Bagian ini harus berada setelah seluruh route API
 app.use((req, res) => {

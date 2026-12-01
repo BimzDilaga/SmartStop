@@ -1,0 +1,20 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+    <FrameLayout android:layout_width="28dp" android:layout_height="match_parent">
+        <View android:layout_width="2dp" android:layout_height="match_parent" android:layout_gravity="center_horizontal" android:background="#C7D7FF" />
+        <TextView android:id="@+id/timelineDot" android:layout_width="24dp" android:layout_height="28dp"
+            android:layout_gravity="center" android:gravity="center" android:text="●"
+            android:textSize="20sp" android:textColor="@color/brand_blue" android:background="#FFFFFF" />
+    </FrameLayout>
+    <LinearLayout android:id="@+id/timelineCard" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_marginTop="7dp" android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_dashboard_card" android:padding="14dp" android:orientation="vertical">
+        <TextView android:id="@+id/timelineName" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textStyle="bold" android:textSize="14sp" android:textColor="@color/text_primary" />
+        <TextView android:id="@+id/timelineAddress" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="5dp" android:textSize="12sp" android:textColor="@color/text_secondary" />
+        <TextView android:id="@+id/timelineBus" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:background="@drawable/bg_role_selected" android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp" android:textSize="11sp" android:textColor="@color/brand_blue" android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>
