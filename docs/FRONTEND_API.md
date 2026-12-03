@@ -43,7 +43,25 @@ Belum ada endpoint tiket/pembayaran/boarding. Frontend tidak membuat transaksi a
 
 Admin menetapkan bus/rute/supir/hari/jam melalui jadwal. Supir hanya boleh mengubah perjalanan penugasannya. Kepemilikan, kapasitas, urutan, konkurensi, idempotensi, otorisasi wajib dijaga server.
 
+## Peta halte dan kontrak tampilan
+
+`resources/views/pages/peta.blade.php` dan `resources/js/modules/station-map.js` memakai data Laravel yang sama. ID rute dinamis didukung. Papan kedatangan menyaring perjalanan yang melewati halte pilihan, mengeluarkan bus yang sudah lewat/selesai, dan mengurutkan ETA yang tersedia. Nilai `arrivalByStop[index] = {state: 'approaching', minutes: 7}` boleh ditambahkan ke snapshot; tanpa ETA server, mode live menulis **Estimasi belum tersedia**. `passengers: null` tetap berarti belum tersedia, bukan nol.
+
+Peta area memakai embed OpenStreetMap wilayah Purwokerto. Skema koridor terpisah menggambarkan urutan halte dan posisi laporan supir; bukan koordinat GPS. Tautan Google Maps mencari nama halte. Geolokasi pengguna tidak diminta. Data udara/suhu hanya contoh pada mode demo; mode live tidak memakai angka contoh. Backend dapat memasok fasilitas dan koordinat terverifikasi pada iterasi selanjutnya.
+
+Pilihan tujuan hanya memuat halte sesudah asal pada arah yang sesuai. Di terminal akhir, frontend mencari arah keberangkatan balik yang valid. Link `/tiket?from=...&to=...&arah=...` meneruskan pilihan; `bus` hanya dicantumkan jika bus masih bisa mencapai asal dan searah pemesanan. Ini tetap alur simulasi tiket sampai endpoint reservasi per perjalanan tersedia.
+
+## Prioritas backend untuk sesi kerja berikutnya
+
+1. Samakan basis Laravel tim sebelum menggabungkan fitur: migrasi Blade berada di `codex/laravel-blade-migration`, belum di `origin/main` ketika pekerjaan visual ini dibuat. Tinjau perubahan dan merge bersama, lalu isi `.env` lokal/MySQL/SMTP masing-masing.
+2. Kerjakan satu alur lengkap reservasi → konfirmasi pembayaran → boarding → tiba di tujuan. Simpan tiap penumpang dengan `trip_id`, ID halte asal/tujuan, tarif server, status dan masa berlaku reservasi. Batasi lima orang dan periksa kapasitas dalam transaksi.
+3. Saat supir tiba, kurangi hanya penumpang yang sudah boarding dan harus turun. Uji laporan halte berulang, permintaan bersamaan, halte terlewati, dan jumlah tidak boleh negatif. Jangan menghitung pembelian sebagai penumpang yang sudah naik.
+4. Lengkapi snapshot publik dengan waktu laporan, kapasitas, jumlah penumpang, status gerak dan ETA bila tersedia. Pastikan supir hanya dapat memperbarui perjalanan penugasannya dari admin.
+5. Uji OTP email sungguhan, dokumen pelajar privat dan persetujuan admin, kemudian uji alur tadi di MySQL tim. Jangan memindahkan kartu pelajar ke `public/images`.
+
 ## Alur kerja tim
+
+Frontend mengerjakan `resources/views`, `resources/css`, `resources/js`; backend mengerjakan controller/API, layanan data dan migrasi. Koordinasikan file bersama (`routes/web.php`, paket/dependensi, kontrak data). Branch terpisah mengurangi tumpang tindih, tetapi tidak menjamin bebas konflik. Jangan push `.env`/dokumen pengguna dan jangan mengganti file rekan dengan versi lama saat menyelesaikan konflik.
 
 Satu origin Laravel untuk sesi. Anggota mengisi `.env` lokal dari `.env.example`; jangan push kredensial/dokumen pengguna. Setelah pull: `composer install`, `composer setup:local`, `npm ci`, `npm run build`. Backend meninjau migrasi sebelum menjalankan pada MySQL.
 
