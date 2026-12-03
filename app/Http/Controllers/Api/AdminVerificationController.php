@@ -120,7 +120,11 @@ class AdminVerificationController extends Controller
 
         $safeName = 'verifikasi-'.((int) $id).$extensions[$document->document_mime];
 
-        return response($document->document_data, 200, [
+        $contents = $document->document_data;
+        if (str_starts_with($contents, 'ENC1:')) {
+            $contents = \Illuminate\Support\Facades\Crypt::decryptString(substr($contents, 5));
+        }
+        return response($contents, 200, [
             'Content-Type' => $document->document_mime,
             'Content-Disposition' => "attachment; filename=\"{$safeName}\"",
             'Cache-Control' => 'private, no-store',

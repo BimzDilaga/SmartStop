@@ -72,5 +72,5 @@ export function ticketQuote({ bus, from, to, quantity, category }) {
   else if (arrival.state === "unavailable") reason = "Estimasi tiba belum tersedia. Tunggu pembaruan laporan armada.";
   else if (!available) reason = "Bus penuh. Pilih armada lain.";
   else if (!Number.isInteger(quantity) || quantity < 1 || quantity > Math.min(5, available)) reason = "Maksimal 5 penumpang per pesanan, mengikuti kapasitas yang tersedia.";
-  return { eligible: !reason, reason, arrival, fare, total: fare * quantity, available, direction };
+  return { eligible: !reason, reason, arrival, fare, total: fare + (quantity - 1) * corridor.generalFare, available, direction };
 }

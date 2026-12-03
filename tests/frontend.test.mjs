@@ -18,9 +18,9 @@ test("departure dates follow WIB and skip today's finished demo schedule", () =>
   assert.equal(departureIsPast("2026-11-27", "15:00", now), true);
 });
 
-test("group student booking requires every companion's name and card, max five people", () => {
+test("group booking accepts named companions, max five people", () => {
   const record = { ...draft(), companions: [{ id: "friend", name: "Teman Uji", file: null }] };
-  assert.match(validateTicketDraft(record, "pelajar", now)["file-0"], /kartu pelajar/);
+  assert.deepEqual(validateTicketDraft(record, "pelajar", now), {});
   assert.deepEqual(validateTicketDraft(record, "umum", now), {});
   record.companions[0].file = validCard;
   assert.deepEqual(validateTicketDraft(record, "pelajar", now), {});
@@ -41,13 +41,13 @@ test("same-stop and reversed same-direction bookings are rejected", () => {
   assert.ok(validateTicketDraft({ ...draft(), from: "Depo Pelita", to: "SPBU Candimas" }, "umum", now).route);
 });
 
-test("student group total uses all people and preserves pending card status", () => {
+test("student group total charges general fare for companions", () => {
   const record = { ...draft(), companions: [{ name: "Teman", file: validCard }] };
   const order = createTicketOrder(record, "pelajar");
-  assert.equal(order.quantity * order.fare, 4000);
+  assert.equal(order.total, 6000);
   assert.equal(order.status, "reserved");
-  assert.equal(order.passengers[1].studentCard.verification, "pending");
-  assert.equal(Object.hasOwn(order.passengers[1].studentCard, "contents"), false);
+  assert.equal(order.passengers[1].category, "umum");
+  assert.equal(order.passengers[1].fare, 4000);
   const fleet = createDemoFleet();
   const before = structuredClone(fleet);
   createTicketOrder(record, "umum");

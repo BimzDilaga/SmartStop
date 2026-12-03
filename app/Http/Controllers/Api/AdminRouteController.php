@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\TicketService;
 
 class AdminRouteController extends Controller
 {
@@ -114,6 +115,10 @@ class AdminRouteController extends Controller
                         abort(404, 'Rute tidak ditemukan.');
                     }
 
+                    $oldStops = DB::table('rute_halte')->where('route_id', $id)->orderBy('urutan')->pluck('stop_id')->all();
+                    if ($oldStops !== $route['stopIds'] && TicketService::hasOpenTickets('j.route_id', $id)) {
+                        abort(409, 'Urutan halte masih digunakan oleh tiket aktif.');
+                    }
                     if ($route['status'] === 'Draf') {
                         $inUse = DB::table('jadwal')
                             ->where('route_id', $id)
@@ -230,10 +235,14 @@ class AdminRouteController extends Controller
             ], 409);
         }
 
-        $affected = DB::table('rute')
-            ->where('id', $id)
-            ->where('active', true)
-            ->update(['active' => false, 'updated_at' => now()]);
+        $affected = DB::transaction(function () use ($id) {
+            $row = DB::table('rute')->where('id', $id)->where('active', true);
+            if (! (clone $row)->lockForUpdate()->first()) {
+                return 0;
+            }
+            abort_if(TicketService::hasOpenTickets('j.route_id', $id), 409, 'Penugasan masih memiliki tiket aktif.');
+            return $row->update(['active' => false, 'updated_at' => now()]);
+        }, 3);
 
         if ($affected === 0) {
             return response()->json(['message' => 'Rute tidak ditemukan.'], 404);

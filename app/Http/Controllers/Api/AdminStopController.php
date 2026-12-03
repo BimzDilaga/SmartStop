@@ -20,6 +20,8 @@ class AdminStopController extends Controller
             'lat' => $row->lat === null ? '' : (float) $row->lat,
             'lng' => $row->lng === null ? '' : (float) $row->lng,
             'verified' => (bool) $row->verified,
+            'facilities' => json_decode($row->facilities ?? '[]', true),
+            'photo_url' => $row->photo_url,
         ];
     }
 
@@ -58,7 +60,19 @@ class AdminStopController extends Controller
             return null;
         }
 
+        $extra = validator($body, [
+            'facilities' => 'sometimes|array|list|max:30', 'facilities.*' => 'required|string|max:100|distinct',
+            'photo_url' => 'sometimes|nullable|url:https|max:1000', 'verified' => 'sometimes|boolean',
+        ]);
+        if ($extra->fails() || (!empty($body['verified']) && $noLat)) {
+            return null;
+        }
+        $metadata = $extra->validated();
+        if (isset($metadata['facilities'])) {
+            $metadata['facilities'] = json_encode($metadata['facilities'], JSON_THROW_ON_ERROR);
+        }
         return [
+            ...$metadata,
             'name' => trim($name),
             'type' => $type,
             'area' => $area,
@@ -73,7 +87,7 @@ class AdminStopController extends Controller
         $row = DB::table('halte')
             ->where('id', $id)
             ->where('active', true)
-            ->first(['id', 'name', 'type', 'area', 'address', 'lat', 'lng', 'verified']);
+            ->first(['id', 'name', 'type', 'area', 'address', 'lat', 'lng', 'verified', 'facilities', 'photo_url']);
 
         return $row ? $this->formatStop($row) : null;
     }
@@ -83,7 +97,7 @@ class AdminStopController extends Controller
         $rows = DB::table('halte')
             ->where('active', true)
             ->orderBy('id')
-            ->get(['id', 'name', 'type', 'area', 'address', 'lat', 'lng', 'verified']);
+            ->get(['id', 'name', 'type', 'area', 'address', 'lat', 'lng', 'verified', 'facilities', 'photo_url']);
 
         return response()->json([
             'data' => $rows->map(fn ($row) => $this->formatStop($row))->values(),
@@ -112,13 +126,8 @@ class AdminStopController extends Controller
 
         DB::table('halte')->insert([
             'id' => $id,
-            'name' => $values['name'],
-            'type' => $values['type'],
-            'area' => $values['area'],
-            'address' => $values['address'],
-            'lat' => $values['lat'],
-            'lng' => $values['lng'],
-            'verified' => false,
+            ...$values,
+            'verified' => $values['verified'] ?? false,
             'active' => true,
             'created_at' => now(),
             'updated_at' => now(),
@@ -146,13 +155,8 @@ class AdminStopController extends Controller
             ->where('id', $id)
             ->where('active', true)
             ->update([
-                'name' => $values['name'],
-                'type' => $values['type'],
-                'area' => $values['area'],
-                'address' => $values['address'],
-                'lat' => $values['lat'],
-                'lng' => $values['lng'],
-                'verified' => false,
+                ...$values,
+                'verified' => $values['verified'] ?? false,
                 'updated_at' => now(),
             ]);
 

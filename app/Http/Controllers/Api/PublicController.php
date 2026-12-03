@@ -40,7 +40,7 @@ class PublicController extends Controller
             $rows = DB::table('halte')
                 ->where('active', true)
                 ->orderBy('name')
-                ->get(['id', 'name', 'type', 'area', 'address', 'lat', 'lng', 'verified']);
+                ->get(['id', 'name', 'type', 'area', 'address', 'lat', 'lng', 'verified', 'facilities', 'photo_url']);
 
             return response()->json([
                 'data' => $rows->map(fn ($row) => [
@@ -52,6 +52,8 @@ class PublicController extends Controller
                     'lat' => $row->lat,
                     'lng' => $row->lng,
                     'verified' => (bool) $row->verified,
+                    'facilities' => $row->verified ? json_decode($row->facilities ?? '[]', true) : [],
+                    'photo_url' => $row->verified ? $row->photo_url : null,
                 ])->values(),
             ]);
         } catch (\Throwable $e) {

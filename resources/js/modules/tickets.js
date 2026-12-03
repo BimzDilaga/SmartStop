@@ -9,7 +9,7 @@ export function initTickets() {
     rows.forEach((row,index)=>{row.querySelector('[data-companion-number]').textContent=index+1;row.querySelectorAll('[name]').forEach(input=>input.name=input.name.replace(/companions\[[^\]]+\]/,`companions[${index}]`));});
     plus.disabled=rows.length>=4;minus.disabled=!rows.length;document.querySelector('[data-companion-count]').textContent=rows.length;
     document.querySelectorAll('[data-ticket-quantity],[data-summary-quantity]').forEach(element=>element.textContent=rows.length+1);
-    document.querySelector('[data-summary-total]').textContent=page.dataset.fare?money(Number(page.dataset.fare)*(rows.length+1)):'Belum tersedia';
+    document.querySelector('[data-summary-total]').textContent=page.dataset.fare && (!rows.length || page.dataset.companionFare)?money(Number(page.dataset.fare)+Number(page.dataset.companionFare)*rows.length):'Belum tersedia';
     const values=new FormData(form),from=values.get('from'),to=values.get('to'),date=values.get('date'),time=values.get('time');
     document.querySelector('[data-summary-from]').textContent=from || 'Pilih halte asal';document.querySelector('[data-summary-to]').textContent=to || 'Pilih tujuan';
     const when=new Date(date+'T'+time+':00+07:00');
@@ -17,7 +17,7 @@ export function initTickets() {
     const validRoute=context.transit?.directions.some(route=>{const first=route.stops.indexOf(from),last=route.stops.indexOf(to);return first>=0&&last>first;});
     const info=form.querySelector('.ticket-fields + .ticket-route-info p');
     if(info)info.textContent=validRoute?'Keberangkatan memakai jadwal contoh. Tarif dan ketersediaan resmi mengikuti konfirmasi operator.':'Pilih tujuan setelah halte keberangkatan pada arah yang sama.';
-    const submit=document.querySelector('[form="ticket-form"]');submit.disabled=!validRoute||!page.dataset.fare||!Number.isFinite(when.getTime())||when<=new Date();
+    const submit=document.querySelector('[form="ticket-form"]');submit.disabled=!validRoute||!page.dataset.fare||(rows.length>0&&!page.dataset.companionFare)||!Number.isFinite(when.getTime())||when<=new Date();
   }
   plus.addEventListener('click',()=>{if(friends.children.length>=4)return;const clone=template.content.cloneNode(true);friends.append(clone);update();friends.lastElementChild.querySelector('input')?.focus({preventScroll:true});});
   minus.addEventListener('click',()=>{friends.lastElementChild?.remove();update();});

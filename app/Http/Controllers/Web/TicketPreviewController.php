@@ -12,8 +12,8 @@ class TicketPreviewController extends Controller
 {
     public function review(Request $request, TransitViewData $views)
     {
-        abort_unless(config('smartstop.ticket_demo', true), 503, 'Pemesanan online belum diaktifkan operator.');
-        $data = $request->validate(['from' => 'required|string|max:100', 'to' => 'required|string|max:100', 'date' => 'required|date_format:Y-m-d', 'time' => 'required|date_format:H:i', 'owner' => 'required|string|max:100', 'companions' => 'nullable|array|max:4', 'companions.*.name' => 'required|string|max:100', 'companions.*.card' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120']);
+        abort_unless((config('smartstop.ticket_demo') && config('smartstop.data_mode') === 'demo'), 503, 'Pemesanan online belum diaktifkan operator.');
+        $data = $request->validate(['from' => 'required|string|max:100', 'to' => 'required|string|max:100', 'date' => 'required|date_format:Y-m-d', 'time' => 'required|date_format:H:i', 'owner' => 'required|string|max:100', 'companions' => 'nullable|array|max:4', 'companions.*.name' => 'required|string|max:100']);
         $context = $views->data($request);
         $route = null;
         foreach ($context['transit']['directions'] as $candidate) {
@@ -38,14 +38,15 @@ class TicketPreviewController extends Controller
         if ($fare === null) {
             throw ValidationException::withMessages(['fare' => 'Tarif belum tersedia. Silakan tunggu informasi operator.']);
         }
-        $passengers = [['name' => $data['owner'], 'owner' => true]];
-        foreach ($data['companions'] ?? [] as $index => $companion) {
-            if ($category !== 'umum' && ! $request->hasFile("companions.$index.card")) {
-                throw ValidationException::withMessages(["companions.$index.card" => 'Kartu pelajar teman wajib dipilih untuk pratinjau tarif pelajar.']);
+        $passengers = [['name' => $context['user']?->name ?? $data['owner'], 'owner' => true, 'fare' => $fare, 'category' => $category]];
+        foreach ($data['companions'] ?? [] as $companion) {
+            $generalFare = $context['transit']['fares']['umum'] ?? null;
+            if ($generalFare === null) {
+                throw ValidationException::withMessages(['fare' => 'Tarif umum untuk teman belum tersedia.']);
             }
-            $passengers[] = ['name' => $companion['name'], 'owner' => false, 'card' => $request->file("companions.$index.card")?->getClientOriginalName(), 'verification' => 'pending'];
+            $passengers[] = ['name' => $companion['name'], 'owner' => false, 'fare' => $generalFare, 'category' => 'umum'];
         }
-        $order = [...$request->only('from', 'to', 'date', 'time'), 'passengers' => $passengers, 'quantity' => count($passengers), 'category' => $category, 'fare' => $fare, 'route' => $route['title'], 'status' => 'reserved', 'demo' => true];
+        $order = [...$request->only('from', 'to', 'date', 'time'), 'passengers' => $passengers, 'total' => array_sum(array_column($passengers, 'fare')), 'quantity' => count($passengers), 'category' => $category, 'fare' => $fare, 'route' => $route['title'], 'status' => 'reserved', 'demo' => true];
         $request->session()->put('ticket.order', $order);
         $request->session()->put('ticket.draft', [...$request->only('from', 'to', 'date', 'time', 'owner'), 'companions' => array_map(fn ($passenger) => ['name' => $passenger['name']], array_slice($passengers, 1))]);
 
@@ -54,7 +55,7 @@ class TicketPreviewController extends Controller
 
     public function complete(Request $request)
     {
-        abort_unless(config('smartstop.ticket_demo', true), 503);
+        abort_unless((config('smartstop.ticket_demo') && config('smartstop.data_mode') === 'demo'), 503);
         $order = $request->session()->get('ticket.order');
         if (! $order) {
             return redirect('/tiket');

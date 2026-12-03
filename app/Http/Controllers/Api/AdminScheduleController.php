@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\TicketService;
 
 class AdminScheduleController extends Controller
 {
@@ -166,6 +167,7 @@ class AdminScheduleController extends Controller
                         ->lockForUpdate()
                         ->exists();
 
+                    abort_if(TicketService::hasOpenTickets('j.id', $id), 409, 'Jadwal masih memiliki tiket aktif.');
                     if (!$existing) {
                         abort(404, 'Jadwal tidak ditemukan.');
                     }
@@ -272,10 +274,14 @@ class AdminScheduleController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $affected = DB::table('jadwal')
-            ->where('id', $id)
-            ->where('active', true)
-            ->update(['active' => false, 'updated_at' => now()]);
+        $affected = DB::transaction(function () use ($id) {
+            $row = DB::table('jadwal')->where('id', $id)->where('active', true);
+            if (! (clone $row)->lockForUpdate()->first()) {
+                return 0;
+            }
+            abort_if(TicketService::hasOpenTickets('j.id', $id), 409, 'Penugasan masih memiliki tiket aktif.');
+            return $row->update(['active' => false, 'updated_at' => now()]);
+        }, 3);
 
         if ($affected === 0) {
             return response()->json(['message' => 'Jadwal tidak ditemukan.'], 404);

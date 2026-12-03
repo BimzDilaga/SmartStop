@@ -41,11 +41,12 @@ class RequireSessionAuth
 
             $request->attributes->set('smartstop_user', $user);
 
-            return $next($request);
         } catch (\Throwable $e) {
             return response()->json([
                 'message' => 'Terjadi kesalahan autentikasi',
             ], 500);
         }
+
+        return $next($request);
     }
 }

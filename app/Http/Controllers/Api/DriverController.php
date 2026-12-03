@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\TicketService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -66,8 +67,8 @@ class DriverController extends Controller
                 'r.name as route_name',
                 'k.name as vehicle_name',
                 'k.plate_number',
-                'h.name as last_stop_name'
-            );
+                'h.name as last_stop_name', 'k.capacity'
+            )->selectSub(TicketService::onboard(), 'passengers');
     }
 
     private function findTrip(int|string $id): ?object
@@ -274,6 +275,7 @@ class DriverController extends Controller
                     ->where('id', $schedule->vehicle_id)
                     ->update(['status' => 'Beroperasi', 'updated_at' => now()]);
 
+                DB::table('pesanan')->where('schedule_id', $schedule->id)->where('service_date', $date['service_date'])->whereNull('trip_id')->update(['trip_id' => $tripId]);
                 return $this->findTrip($tripId);
             });
         } catch (QueryException $e) {
@@ -325,9 +327,13 @@ class DriverController extends Controller
                 abort(409, 'Posisi halte tidak boleh mundur.');
             }
 
-            DB::table('perjalanan')
-                ->where('id', $trip->id)
-                ->update(['last_stop_id' => $next->id]);
+            app(TicketService::class)->arrive($trip, $stops, $next->urutan);
+            if ($trip->last_stop_id !== $next->id || $trip->reported_at === null) {
+                DB::table('perjalanan')->where('id', $trip->id)->update([
+                    'last_stop_id' => $next->id,
+                    'reported_at' => now(),
+                ]);
+            }
 
             return $this->findTrip($trip->id);
         });
@@ -338,6 +344,31 @@ class DriverController extends Controller
                 'data' => $stored,
             ])
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function ticket(Request $request, string $id): JsonResponse
+    {
+        $data = $request->validate(['code' => 'required|uuid', 'confirm_cash' => 'required|boolean']);
+        $user = $request->attributes->get('smartstop_user');
+        $result = DB::transaction(function () use ($id, $user, $data) {
+            $trip = $this->lockTrip($id, $user->id);
+            $ticket = DB::table('tiket as t')->join('pesanan as o', 'o.id', '=', 't.order_id')
+                ->where('o.trip_id', $trip->id)->where('t.code', $data['code'])->lockForUpdate()
+                ->first(['t.code', 't.name', 't.status', 't.payment_status', 't.fare', 'o.origin_id']);
+            abort_unless($ticket, 404, 'Tiket tidak ditemukan pada perjalanan ini.');
+            if ($ticket->status !== 'boarded') {
+                abort_unless($ticket->status === 'reserved' && $ticket->origin_id === $trip->last_stop_id, 409, 'Status atau halte asal tiket tidak sesuai.');
+                if ($data['confirm_cash']) {
+                    $capacity = DB::table('kendaraan')->where('id', $trip->vehicle_id)->lockForUpdate()->value('capacity');
+                    abort_if($this->findTrip($trip->id)->passengers >= $capacity, 409, 'Bus sudah penuh.');
+                    DB::table('tiket')->where('code', $ticket->code)->update(['status' => 'boarded', 'payment_status' => 'paid', 'boarded_at' => now()]);
+                    $ticket->status = 'boarded';
+                    $ticket->payment_status = 'paid';
+                }
+            }
+            return $ticket;
+        }, 3);
+        return response()->json(['data' => $result])->header('Cache-Control', 'private, no-store');
     }
 
     public function finishTrip(Request $request, string $id): JsonResponse

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class TicketPreviewTest extends TestCase
@@ -45,13 +44,25 @@ class TicketPreviewTest extends TestCase
         $this->post('/tiket/tinjau', $this->booking(['date' => '2026-12-03', 'time' => '09:00']))->assertSessionHasErrors('time');
     }
 
-    public function test_student_companion_requires_a_real_supported_file_and_keeps_pending_status(): void
+    public function test_companion_does_not_inherit_student_discount(): void
     {
-        $this->post('/tiket/tinjau?kategori=pelajar', $this->booking(['companions' => [['name' => 'Teman']]]))->assertSessionHasErrors('companions.0.card');
-        $this->post('/tiket/tinjau?kategori=pelajar', $this->booking(['companions' => [['name' => 'Teman', 'card' => UploadedFile::fake()->create('bukan-kartu.txt', 1, 'text/plain')]]]))->assertSessionHasErrors('companions.0.card');
-        $file = UploadedFile::fake()->createWithContent('kartu.pdf', "%PDF-1.4\nDokumen uji\n%%EOF");
-        $this->post('/tiket/tinjau?kategori=pelajar', $this->booking(['companions' => [['name' => 'Teman', 'card' => $file]]]))
-            ->assertRedirect('/pembayaran')->assertSessionHas('ticket.order.fare', 2000)->assertSessionHas('ticket.order.passengers.1.verification', 'pending');
+        $this->post('/tiket/tinjau?kategori=pelajar', $this->booking(['companions' => [['name' => 'Teman', 'category' => 'pelajar', 'fare' => 0]]]))
+            ->assertRedirect('/pembayaran')->assertSessionHas('ticket.order.total', 6000)
+            ->assertSessionHas('ticket.order.passengers.1.category', 'umum');
+        $this->get('/pembayaran')->assertSee('Rp6.000');
+        $this->post('/pembayaran/simulasi')->assertRedirect('/struk');
+        $this->get('/struk')->assertSee('Rp6.000');
+    }
+
+    public function test_live_mode_cannot_create_or_reuse_a_demo_ticket(): void
+    {
+        $this->post('/tiket/tinjau', $this->booking())->assertRedirect('/pembayaran');
+        config(['smartstop.data_mode' => 'live']);
+        $this->get('/tiket')->assertSee('Masuk sebagai penumpang')->assertDontSee('id="ticket-form"', false);
+        $this->get('/pembayaran')->assertRedirect('/tiket');
+        $this->post('/tiket/tinjau', $this->booking())->assertStatus(503);
+        $this->post('/pembayaran/simulasi')->assertStatus(503);
+        $this->get('/struk')->assertRedirect('/tiket');
     }
 
     public function test_ticket_preview_can_be_disabled_by_backend_configuration(): void

@@ -20,6 +20,9 @@ class PageController extends Controller
         $context = $data->data($request);
         $context['page'] = $page;
         $context['title'] = self::PAGES[$page];
+        if (in_array($page, ['pembayaran', 'struk'], true) && (! $context['demo'] || ! config('smartstop.ticket_demo'))) {
+            return redirect()->route('tiket');
+        }
         $context['order'] = $request->session()->get('ticket.order');
         $context['receipt'] = $request->session()->get('ticket.receipt');
         $context['draft'] = $request->session()->get('ticket.draft', []);

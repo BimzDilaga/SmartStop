@@ -111,6 +111,9 @@ Route::prefix('penumpang')
         Route::put('/inbox/dibaca-semua', [InboxController::class, 'markAllRead']);
         Route::put('/inbox/{id}/dibaca', [InboxController::class, 'markRead']);
 
+        Route::post('/kode-pendamping', [\App\Http\Controllers\Api\TicketController::class, 'companionCode']);
+        Route::get('/pesanan', [\App\Http\Controllers\Api\TicketController::class, 'index']);
+        Route::post('/pesanan', [\App\Http\Controllers\Api\TicketController::class, 'store']);
         Route::get('/bus', [PassengerBusController::class, 'index']);
     });
 
@@ -133,6 +136,7 @@ Route::prefix('sopir')
         Route::get('/jadwal/{id}', [DriverController::class, 'scheduleDetail']);
         Route::get('/perjalanan', [DriverController::class, 'trips']);
         Route::post('/perjalanan/mulai', [DriverController::class, 'startTrip']);
+        Route::post('/perjalanan/{id}/tiket', [DriverController::class, 'ticket']);
         Route::put('/perjalanan/{id}/halte', [DriverController::class, 'updateStop']);
         Route::put('/perjalanan/{id}/selesai', [DriverController::class, 'finishTrip']);
     });

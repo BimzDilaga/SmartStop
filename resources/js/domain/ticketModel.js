@@ -33,23 +33,17 @@ export function validateTicketDraft(draft, category, now = new Date()) {
   if (draft.companions.length > 4) errors.quantity = "Maksimal 5 tiket dalam satu pesanan.";
   draft.companions.forEach((companion, index) => {
     if (!companion.name?.trim()) errors[`name-${index}`] = "Isi nama lengkap teman.";
-    if (category === "pelajar") {
-      const fileError = cardFileError(companion.file);
-      if (fileError) errors[`file-${index}`] = fileError;
-    }
+
   });
   return errors;
 }
 
-// Shape ready for a future server quote. Files stay in memory until upload is integrated.
-// The backend must derive fares and verification eligibility from the authenticated user.
 export function createTicketOrder(draft, category) {
   const fare = category === "pelajar" ? corridor.studentFare : corridor.generalFare;
   const journey = findJourney(draft.from, draft.to);
   return { from: draft.from, to: draft.to, date: draft.date, time: draft.time, direction: journey.id,
-    quantity: 1 + draft.companions.length, fare, category, serviceFee: 0, source: "demo", status: "reserved",
-    passengers: [{ name: draft.ownerName.trim(), isOwner: true }, ...draft.companions.map(item => ({ name: item.name.trim(), isOwner: false,
-      studentCard: item.file ? { name: item.file.name, size: item.file.size, type: item.file.type, verification: "pending" } : null }))] };
+    total: fare + draft.companions.length * corridor.generalFare, quantity: 1 + draft.companions.length, fare, category, serviceFee: 0, source: "demo", status: "reserved",
+    passengers: [{ name: draft.ownerName.trim(), isOwner: true, category, fare }, ...draft.companions.map(item => ({ name: item.name.trim(), isOwner: false, category: "umum", fare: corridor.generalFare }))] };
 }
 
 export function formatTicketDate(date) {

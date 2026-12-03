@@ -34,6 +34,7 @@ class OtpService
             $recent = DB::table('email_otps')
                 ->where('user_id', $userId)
                 ->where('purpose', $purpose)
+                ->whereNull('used_at')
                 ->where('created_at', '>', now()->subSeconds(60))
                 ->exists();
 
@@ -63,7 +64,14 @@ class OtpService
             return false;
         }
 
-        $this->emailService->sendOTP($email, $otp, $purpose);
+        try {
+            $this->emailService->sendOTP($email, $otp, $purpose);
+        } catch (\Throwable $error) {
+            report($error);
+            DB::table('email_otps')->where('user_id', $userId)->where('purpose', $purpose)
+                ->where('otp_hash', $this->hashOTP($userId, $purpose, $otp))->whereNull('used_at')->update(['used_at' => now()]);
+            abort(503, 'Email OTP belum terkirim. Silakan kirim ulang.');
+        }
         return true;
     }
 

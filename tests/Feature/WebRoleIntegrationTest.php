@@ -85,8 +85,13 @@ class WebRoleIntegrationTest extends TestCase
         $cookie = collect($response->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === 'smartstop_session');
         $this->withUnencryptedCookie('smartstop_session', $cookie->getValue());
         $this->putJson('/api/sopir/perjalanan/'.$tripId.'/halte', ['stop_id' => 'HLT-TEST000B'])->assertOk();
+        $reportedAt = DB::table('perjalanan')->where('id', $tripId)->value('reported_at');
+        $this->assertNotNull($reportedAt);
+        $this->travel(1)->minutes();
+        $this->putJson('/api/sopir/perjalanan/'.$tripId.'/halte', ['stop_id' => 'HLT-TEST000B'])->assertOk();
+        $this->assertDatabaseHas('perjalanan', ['id' => $tripId, 'reported_at' => $reportedAt]);
         config(['smartstop.data_mode' => 'live']);
         $this->get('/peta-halte')->assertOk()->assertViewHas('transit', fn ($data) => $data['directions'][0]['title'] === 'Rute Diperbarui' && $data['directions'][0]['stopIds'] === ['HLT-TEST000A', 'HLT-TEST000B']);
-        $this->get('/status-armada')->assertOk()->assertJsonPath('fleet.0.stopPosition', 1)->assertJsonPath('fleet.0.passengers', null)->assertJsonPath('fleet.0.reportedAt', null)->assertDontSee('Supir Privat Uji');
+        $this->get('/status-armada')->assertOk()->assertJsonPath('fleet.0.stopPosition', 1)->assertJsonPath('fleet.0.passengers', 0)->assertJsonPath('fleet.0.reportedAt', fn ($value) => is_string($value) && strtotime($value) !== false)->assertDontSee('Supir Privat Uji');
     }
 }

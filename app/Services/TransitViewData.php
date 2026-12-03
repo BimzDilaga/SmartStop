@@ -25,7 +25,7 @@ class TransitViewData
                 $transit['stops'] = DB::table('halte')->where('active', true)->orderBy('name')->pluck('name')->all();
                 $transit['fares'] = DB::table('tarif')->pluck('nominal', 'category')->map(fn ($value) => (int) $value)->all();
                 foreach (DB::table('kendaraan')->where('active', true)->get() as $vehicle) {
-                    $trip = DB::table('perjalanan')->where('vehicle_id', $vehicle->id)->where('status', 'Berjalan')->orderByDesc('started_at')->first();
+                    $trip = DB::table('perjalanan as p')->select('p.*')->selectSub(TicketService::onboard(), 'passengers')->where('vehicle_id', $vehicle->id)->where('status', 'Berjalan')->orderByDesc('started_at')->first();
                     if (! $trip) {
                         continue;
                     }
@@ -37,7 +37,7 @@ class TransitViewData
                     if ($position === false) {
                         continue;
                     }
-                    $transit['fleet'][] = ['id' => $vehicle->id, 'number' => preg_replace('/\D+/', '', $vehicle->id) ?: $vehicle->id, 'code' => $vehicle->id, 'direction' => $trip->route_id, 'stopPosition' => $position, 'movement' => 'at_stop', 'passengers' => null, 'capacity' => (int) $vehicle->capacity, 'reportedAt' => isset($trip->updated_at) ? CarbonImmutable::parse($trip->updated_at, config('app.timezone'))->toIso8601String() : null, 'source' => 'api'];
+                    $transit['fleet'][] = ['id' => $vehicle->id, 'number' => preg_replace('/\D+/', '', $vehicle->id) ?: $vehicle->id, 'code' => $vehicle->id, 'direction' => $trip->route_id, 'stopPosition' => $position, 'movement' => 'at_stop', 'tripId' => $trip->id, 'lastStopId' => $trip->last_stop_id, 'passengers' => (int) $trip->passengers, 'eta' => null, 'capacity' => (int) $vehicle->capacity, 'reportedAt' => isset($trip->reported_at) ? CarbonImmutable::parse($trip->reported_at, config('app.timezone'))->toIso8601String() : null, 'source' => 'api'];
                 }
             } catch (\Throwable $error) {
                 report($error);

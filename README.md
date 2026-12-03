@@ -7,8 +7,8 @@ Website penumpang, panel admin, dan dashboard supir menggunakan **Laravel 12, PH
 Butuh PHP 8.2+, Composer, dan Node.js yang memenuhi versi Vite di lockfile. Aktifkan ekstensi PHP `pdo_mysql`, `pdo_sqlite` (test), `mbstring`, `openssl`, `fileinfo`, dan `zip`. Dari root SmartStop:
 
 ```bash
+php scripts/setup-laravel.php
 composer install
-composer setup:local
 npm ci
 npm run build
 php artisan serve --host=127.0.0.1 --port=8000
@@ -27,7 +27,7 @@ Saat mengedit CSS/JS, jalankan `npm run dev` pada terminal kedua, tetap buka por
 | `/` atau `/jadwal` | Beranda, rencana rute, ringkasan dan progres bus |
 | `/peta-halte` | Skema halte, posisi bus, pantauan armada, lanjut pemesanan |
 | `/koridor`, `/infrastruktur` | Katalog koridor dan fasilitas halte |
-| `/tiket`, `/pembayaran`, `/struk` | Simulasi tiket umum/pelajar dan rombongan |
+| `/tiket`, `/pembayaran`, `/struk` | Pemesanan dan riwayat tiket tunai pada mode live, pratinjau pembayaran pada mode demo |
 | `/masuk`, `/daftar`, `/verifikasi-email` | Login penumpang, registrasi dan OTP |
 | `/profil`, `/verifikasi-pendidikan`, `/inbox` | Akun, pengajuan pendidikan, notifikasi |
 | `/lapor` | Kritik/saran dan tanggapan |
@@ -38,13 +38,13 @@ Admin mengelola akun, verifikasi pendidikan, halte, rute, kendaraan, jadwal, tar
 
 ## Data contoh dan MySQL
 
-Default `.env.example`: `SMARTSTOP_DATA_MODE=demo` untuk memeriksa desain tanpa database. Rute, posisi bus, penumpang, dan ETA publik ditandai simulasi. Login, panel admin asli, dokumen, inbox, laporan, dan dashboard supir tetap memerlukan backend/database.
+Konfigurasi awal memakai `SMARTSTOP_DATA_MODE=live`. Untuk memeriksa desain tanpa database, gunakan `SMARTSTOP_DATA_MODE=demo`. Rute, posisi bus, penumpang, dan ETA publik ditandai simulasi. Login, panel admin asli, dokumen, inbox, laporan, dan dashboard supir tetap memerlukan backend/database.
 
 Untuk pratinjau admin tanpa akun, set `SMARTSTOP_DEMO_ADMIN=true` pada `.env` lokal dan buka `/demo/admin`. Perubahan hanya di memori halaman, hilang saat reload. Demo ditolak pada production dan tidak membuka API admin.
 
 Tim backend mengisi `DB_*` masing-masing lalu meninjau dan menjalankan `php artisan migrate` serta `php artisan smartstop:create-admin` pada database miliknya. Set `SMARTSTOP_DATA_MODE=live` untuk membaca halte/rute aktif, tarif, dan perjalanan supir dari MySQL. Data kosong/gagal tidak diganti bus contoh. Atur `OTP_MODE` dan `MAIL_*` untuk email tim. Registrasi mengikuti backend sekarang: umum → verifikasi email → ajukan pendidikan → diperiksa admin.
 
-**Batas integrasi:** tiket/pembayaran masih simulasi sesi (`SMARTSTOP_TICKET_DEMO=true`), tanpa transaksi uang, tiket database, atau perubahan okupansi. Set `false` untuk menolak simulasi. Backend masih perlu layanan tiket, boarding, penurunan otomatis saat laporan tiba, serta ETA/okupansi. Lihat [panduan integrasi](docs/FRONTEND_API.md).
+Di mode live, penumpang memesan tiket untuk jadwal dan tanggal tertentu. Supir mencatat pembayaran tunai ketika mengonfirmasi naik. Laporan tiba menyelesaikan tiket sesuai tujuan dan memperbarui okupansi. Lihat [panduan integrasi](docs/FRONTEND_API.md).
 
 ## Struktur dan pemeriksaan
 
@@ -56,4 +56,4 @@ npm test
 npm run build
 ```
 
-PHPUnit memaksa SQLite `:memory:` dan sesi `array`, sehingga tidak memigrasi atau mengosongkan MySQL tim. Setelah pull dependensi, jalankan `composer install`, `composer setup:local`, `npm ci`, `npm run build`. `vendor`, `node_modules`, `.env`, build, runtime tidak dikirim lewat Git; lockfile dan `.env.example` disertakan.
+PHPUnit memaksa SQLite `:memory:` dan sesi `array`, sehingga tidak memigrasi atau mengosongkan MySQL tim. Setelah pull dependensi, jalankan `php scripts/setup-laravel.php`, `composer install`, `npm ci`, `npm run build`. `vendor`, `node_modules`, `.env`, build, runtime tidak dikirim lewat Git; lockfile dan `.env.example` disertakan.

@@ -139,7 +139,7 @@ class PassengerVerificationController extends Controller
                 'document_name' => mb_substr($file->getClientOriginalName(), 0, 255),
                 'document_mime' => $mime,
                 'document_size' => (int) $file->getSize(),
-                'document_data' => $contents,
+                'document_data' => 'ENC1:'.\Illuminate\Support\Facades\Crypt::encryptString($contents),
                 'status' => 'Menunggu',
                 'created_at' => now(),
                 'updated_at' => now(),

@@ -1,4 +1,4 @@
-import { context, escapeHtml as e } from '../lib/http.js';
+import { api, context, escapeHtml as e } from '../lib/http.js';
 
 let opener;
 export function openDialog(dialog, initial) {
@@ -58,6 +58,23 @@ export function initSite() {
     document.querySelectorAll('[data-shelter]').forEach(element=>{element.classList.remove('active-access','active-information','active-boarding');element.classList.add('active-'+id);});
     document.querySelectorAll('[data-facility-caption]').forEach(element=>element.textContent={access:'Zona tunggu & aksesibilitas',information:'Informasi rute & kanopi peneduh',boarding:'Area naik & turun penumpang'}[id]);
   }));
+  const facilityDetails = document.querySelector('[data-facility-details]');
+  if (facilityDetails && !context.transit?.demo) {
+    const picker = document.querySelector('input[name="facility"]');
+    api('halte').then(rows => {
+      function renderStop() {
+        const stop = rows.find(row => row.name === picker.value);
+        facilityDetails.replaceChildren();
+        const text = document.createElement('p');
+        text.textContent = stop?.verified ? (stop.facilities.join(', ') || 'Fasilitas belum dicatat.') + ' · Koordinat ' + stop.lat + ', ' + stop.lng : 'Menunggu verifikasi operator.';
+        facilityDetails.append(text);
+        if (stop?.verified && stop.photo_url) {
+          const img = document.createElement('img'); img.src = stop.photo_url; img.alt = 'Foto halte ' + stop.name; img.loading = 'lazy'; img.style.maxWidth = '100%'; facilityDetails.append(img);
+        }
+      }
+      picker.addEventListener('change', renderStop); renderStop();
+    }).catch(err => facilityDetails.textContent = err.message);
+  }
   document.querySelector('input[name="facility"]')?.addEventListener('change',event=>{document.querySelector('[data-facility-stop]').textContent=event.target.value;});
   document.querySelector('[data-form-errors]')?.focus();
   reveal();

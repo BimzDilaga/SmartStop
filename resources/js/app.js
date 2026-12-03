@@ -4,6 +4,9 @@ import { initTickets } from './modules/tickets.js';
 import { initAccount } from './modules/account.js';
 import { initAdmin } from './modules/admin.js';
 
+import { initLiveTickets } from './modules/liveTickets.js';
+
+initLiveTickets();
 initSite();
 initTracking();
 initTickets();

@@ -62,6 +62,8 @@ class MobileServiceController extends Controller
             ->orderBy('h.day')
             ->get([
                 'j.id',
+                'j.route_id',
+                'j.vehicle_id',
                 'r.name as route_name',
                 'r.direction',
                 'k.name as vehicle_name',

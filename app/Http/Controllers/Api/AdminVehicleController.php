@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\TicketService;
 
 class AdminVehicleController extends Controller
 {
@@ -111,16 +112,21 @@ class AdminVehicleController extends Controller
         }
 
         try {
-            DB::table('kendaraan')
-                ->where('id', $id)
-                ->where('active', true)
-                ->update([
+            DB::transaction(function () use ($id, $values) {
+                $row = DB::table('kendaraan')->where('id', $id)->where('active', true);
+                $vehicle = (clone $row)->lockForUpdate()->first();
+                abort_unless($vehicle, 404);
+                if ($values['capacity'] < $vehicle->capacity || $values['status'] === 'Perawatan') {
+                    abort_if(TicketService::hasOpenTickets('j.vehicle_id', $id), 409, 'Armada masih memiliki tiket aktif.');
+                }
+                $row->update([
                     'name' => $values['name'],
                     'plate_number' => $values['plate_number'],
                     'capacity' => $values['capacity'],
                     'status' => $values['status'],
                     'updated_at' => now(),
                 ]);
+            }, 3);
         } catch (QueryException $e) {
             if (($e->errorInfo[1] ?? null) === 1062 || str_contains(strtolower($e->getMessage()), 'unique')) {
                 return response()->json(['message' => 'Kode kendaraan atau nomor polisi sudah digunakan.'], 409);
@@ -136,11 +142,14 @@ class AdminVehicleController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $affected = DB::table('kendaraan')
-            ->where('id', $id)
-            ->where('active', true)
-            ->where('status', '!=', 'Beroperasi')
-            ->update(['active' => false, 'updated_at' => now()]);
+        $affected = DB::transaction(function () use ($id) {
+            $row = DB::table('kendaraan')->where('id', $id)->where('active', true)->where('status', '!=', 'Beroperasi');
+            if (! (clone $row)->lockForUpdate()->first()) {
+                return 0;
+            }
+            abort_if(TicketService::hasOpenTickets('j.vehicle_id', $id), 409, 'Armada masih memiliki tiket aktif.');
+            return $row->update(['active' => false, 'updated_at' => now()]);
+        }, 3);
 
         if ($affected === 0) {
             if (!$this->findVehicle($id)) {
