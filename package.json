@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "vite build && node scripts/clear-vite-hot.mjs",
     "test": "node --test tests/frontend.test.mjs"
   },
   "dependencies": {

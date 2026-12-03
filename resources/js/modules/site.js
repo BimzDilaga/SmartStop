@@ -40,7 +40,7 @@ export function initSite() {
   }
   document.querySelectorAll('[data-open-stops]').forEach(button=>button.addEventListener('click',()=>{
     activePicker=button.closest('[data-stop-picker]'); options=JSON.parse(activePicker.dataset.options);query.value='';
-    picker.className='picker-dialog stop-dialog';picker.querySelector('h2').textContent=button.getAttribute('aria-label');query.oninput=renderStops;renderStops();
+    picker.className='picker-dialog stop-dialog';picker.querySelector('h2').textContent=button.getAttribute('aria-label');picker.querySelector('#picker-description').textContent='Cari dan pilih titik singgah perjalananmu.';query.placeholder='Cari halte atau terminal…';query.oninput=renderStops;renderStops();
     list.onclick=event=>{const option=event.target.closest('[data-picker-value]');if(!option)return;const input=activePicker.querySelector('input');input.value=option.dataset.pickerValue;activePicker.querySelector('[data-stop-label]').textContent=input.value;input.dispatchEvent(new Event('change',{bubbles:true}));closeDialog(picker);};
     openDialog(picker,query);
   }));

@@ -18,7 +18,7 @@ Buka **http://127.0.0.1:8000**. Halaman pertama beranda publik; login di kanan a
 
 File `.env.local` lama yang seluruh variabelnya berawalan `VITE_` diarsipkan di folder yang sama sebagai `.env.react-legacy` (tetap diabaikan Git), agar tidak menimpa pembacaan `.env` oleh server Laravel. File `.env.local` yang memuat konfigurasi lain dipertahankan dan perlu diperiksa pemiliknya.
 
-Saat mengedit CSS/JS, jalankan `npm run dev` pada terminal kedua, tetap buka port Laravel 8000. Untuk demo tanpa Vite aktif, hentikan Vite lalu `npm run build`. Jika `public/hot` tertinggal setelah Vite berhenti mendadak, hapus file itu dan build ulang.
+Saat mengedit CSS/JS, jalankan `npm run dev` pada terminal kedua, tetap buka port Laravel 8000. Untuk demo tanpa Vite aktif, hentikan Vite lalu `npm run build`. Build yang berhasil otomatis membersihkan penanda `public/hot` supaya Laravel memakai aset hasil build meskipun server Vite sebelumnya terhenti mendadak.
 
 ## Halaman
 
