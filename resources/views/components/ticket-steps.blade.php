@@ -1,0 +1,2 @@
+@props(['step'=>1])
+<ol class="ticket-steps" aria-label="Tahap pemesanan tiket">@foreach(['Pemesanan tiket','Pembayaran','Struk tiket'] as $text)<li class="{{ $step > $loop->iteration ? 'is-complete' : '' }}" @if($step === $loop->iteration) aria-current="step" @endif><span>@if($step > $loop->iteration)<x-icon name="check" />@else{{ $loop->iteration }}@endif</span><strong>{{ $text }}</strong></li>@endforeach</ol>

@@ -1,0 +1,6 @@
+{
+  "name": "SmartStop",
+  "description": "SmartStop — Website dan panel admin transportasi publik menggunakan Laravel Blade.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

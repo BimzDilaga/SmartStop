@@ -1,118 +1,63 @@
-# Serah terima integrasi SmartStop
+# Integrasi setelah migrasi Laravel Blade
 
-## Status implementasi
+## Kontrak saat ini
 
-Frontend React berjalan tanpa MySQL. Semua koneksi database, autentikasi, pemeriksaan kartu, dan perubahan jumlah penumpang menjadi tanggung jawab backend.
+Tampilan dirender Blade, interaksi memakai JavaScript native. Tidak ada React/Express/SPA. Controller API dan tabel MySQL tim dipertahankan. Migrasi frontend tidak menjalankan migrasi atau seeder pada database tim.
 
-| Modul | Status saat ini | Titik penggantian data |
-| --- | --- | --- |
-| Beranda & Peta Halte | Snapshot armada bersama; demo atau GET API opsional | `Portal.jsx`, `services/fleetAdapter.js` |
-| Koridor Bus | Katalog, pencarian, arah & skematik interaktif; fixture | prop `hubs` di `CorridorPage.jsx`, `serviceData.js` |
-| Infrastruktur | Ilustrasi interaktif; fasilitas lokasi belum terverifikasi | prop `facilities` di `InfrastructurePage.jsx` |
-| Tiket | Form, maksimal 5 orang, file teman pelajar, pembayaran & struk simulasi | `TicketPage.jsx`, `ticketModel.js`, callback `onReview` / `onComplete` di `Portal.jsx` |
-| Admin | Enam halaman, perubahan React state saja | `admin/README.md` dan `AdminPanel.jsx` |
-| Login / registrasi / profil / laporan | Masih demo | `main.jsx`, `Portal.jsx` |
-| Dashboard supir & penugasan akun | Belum dibuat pada revisi ini | Endpoint usulan di bawah untuk fase selanjutnya |
+`app/Services/TransitViewData.php` memasok data publik. `SMARTSTOP_DATA_MODE=demo` memakai `resources/data/transit.json`; `live` membaca `rute`, `rute_halte`, `halte`, `tarif`, `kendaraan`, `perjalanan`. Beranda dan peta memakai snapshot `/status-armada` setiap 15 detik pada tab aktif. Visual adalah skema urutan halte, bukan GPS.
 
-File kartu tetap di memori browser; berpindah formulir ke pembayaran lalu kembali mempertahankan draft selama Portal masih terpasang. Refresh, logout, atau membuka halaman autentikasi menghapus state tersebut. Tidak ada upload maupun transaksi uang. Validasi file di browser bukan verifikasi kartu pelajar.
+Mode live menghitung jumlah penumpang dari tiket berstatus boarded. ETA tetap kosong hingga ada sumber estimasi. Posisi mengikuti `last_stop_id`, tidak bergerak simulasi. Migrasi reported_at menambahkan waktu laporan halte. Laporan pertama mengisinya, perubahan halte memperbaruinya, dan pengiriman ulang halte yang sama mempertahankan waktu awal.
 
-Foto katalog menggunakan dua aset koridor yang sudah ada dan diberi label ilustrasi; ganti `photo` dengan foto lokasi yang benar saat tersedia. Nama dan urutan fixture mempunyai 24 entri arah Bukateja + 44 arah Bulupitu = 68 entri arah, bukan 68 halte fisik unik. Angka 58 / 38 pada gambar tidak dipakai sebagai statistik terverifikasi.
+## Integrasi yang terpasang
 
-## Menjalankan frontend
-
-```powershell
-npm ci --include=dev
-npm run dev -- --host 127.0.0.1 --port 5178
-npm run build
-node --test tests/frontend.test.mjs
-```
-
-URL: `/#beranda`, `/#peta`, `/#koridor`, `/#infrastruktur`, `/#tiket`, `/#pembayaran`, `/#struk`, `/#admin`.
-
-Untuk pratinjau pelajar, klik Login lalu masuk memakai `pelajar@example.com` dan kata sandi contoh bebas. Ini bukan login sebenarnya dan tidak memberi otorisasi server. Membuka situs pertama kali tetap menampilkan beranda publik.
-
-## Pengaturan publik
-
-Salin `.env.example` menjadi `.env.local`. Pengaturan `VITE_*` masuk ke bundle browser; hanya isi URL publik dan pilihan sumber data. Kredensial MySQL, SMTP, storage, dan rahasia token tetap di `.env` backend yang diabaikan Git.
-
-```dotenv
-VITE_API_BASE_URL=http://localhost:5000/api
-VITE_FLEET_SOURCE=demo
-```
-
-Ubah `VITE_FLEET_SOURCE=api` dan mulai ulang Vite hanya setelah `/api/armada` memenuhi kontrak berikut. Flag ini **hanya mengaktifkan pembacaan armada**. Login, upload, CRUD admin, konten, jadwal, dan transaksi belum otomatis beralih ke API.
-
-## Snapshot armada yang sudah dapat dibaca UI
-
-`GET /api/armada`, respons `{ "data": { "buses": [...] } }` atau `{ "buses": [...] }`.
-
-```json
-{
-  "data": {
-    "buses": [{
-      "id": "vehicle-04",
-      "number": "04",
-      "code": "TJ-04",
-      "plate": "AA 1420 AB",
-      "direction": "bukateja",
-      "currentStopIndex": 6,
-      "movement": "at_stop",
-      "passengers": 22,
-      "capacity": 40,
-      "reportedAt": "2026-11-27T12:30:00Z",
-      "arrivals": [{ "stopIndex": 8, "state": "approaching", "minutes": 4 }]
-    }]
-  }
-}
-```
-
-- `id` unik; string atau angka diterima. UI tidak mengharuskan ID 1–14.
-- Arah saat ini: `bukateja` / `bulupitu`, mengikuti urutan `transit.js`. Index mulai 0 dan merupakan halte terakhir yang dilaporkan, bukan koordinat GPS.
-- `movement`: `at_stop`, `en_route`, `finished`. `reportedAt` ISO 8601 wajib; UI menampilkan WIB.
-- `passengers` dan `capacity` bilangan bulat; `0 <= passengers <= capacity`.
-- `arrivals[].state`: `approaching` (menit positif), `arrived`, `passed`, `unavailable`. ETA yang tidak diberikan ditampilkan belum tersedia; UI tidak mengarang ETA dari rumus demo saat mode API.
-- Polling setiap 15 detik; permintaan dibatalkan saat unmount. Respons kosong, gagal, data invalid, ID berbeda, dan arah tanpa bus mempunyai tampilan penanganan. Saat pembaruan gagal, snapshot terakhir dipertahankan dengan pemberitahuan.
-- Untuk integrasi rute dinamis, ganti fixture `transit.js` dengan adapter daftar rute/halte dan identitas stop yang stabil terlebih dahulu. Jangan mengubah urutan di server sambil tetap menggunakan index fixture versi lama.
-
-## Endpoint usulan untuk disepakati tim
-
-Nama endpoint pada `services/smartstopApi.js` adalah kontrak usulan, bukan bukti endpoint sudah ada. Backend yang sekarang tersedia baru memiliki `/`, `/api/test-db`, dan `GET /api/halte`.
-
-| Kebutuhan | Endpoint usulan |
+| Tampilan | Sumber / aksi |
 | --- | --- |
-| Akun | POST `/auth/register`, `/auth/login`, `/auth/logout`; GET `/auth/me` |
-| Verifikasi email | POST `/auth/verify-email`, `/auth/resend-verification` |
-| Data publik | GET `/halte`, `/rute`, `/jadwal`, `/informasi`, `/simpul`, `/infrastruktur` |
-| Harga & pemesanan | POST `/tiket/quote`, POST `/tiket`, GET `/tiket/:id` |
-| Laporan | POST `/masukan` |
-| Kartu pelajar | POST `/uploads/student-card`, POST `/uploads/student-card/confirm` |
-| CRUD admin | `/admin/rute`, `/admin/halte`, `/admin/jadwal`, `/admin/informasi`, `/admin/masukan`, `/admin/akun`, `/admin/penugasan` |
-| Tugas supir | GET `/driver/assignment` |
-| Laporan halte | POST `/driver/status` |
-| Konfirmasi naik | POST `/driver/check-in` — mekanisme QR/tombol perlu disepakati |
+| Publik | `TransitViewData`; `GET /status-armada` |
+| Login/registrasi/OTP/pemulihan | POST web `/akun/{action}` → `Api/AuthController` yang sama |
+| Dashboard admin | `/api/admin/dashboard` |
+| Halte/rute/bus/jadwal/akun/informasi | `/api/admin/{halte,rute,kendaraan,jadwal,akun,informasi}` CRUD |
+| Tarif | `/api/admin/tarif`, PUT `/{category}` |
+| Masukan admin | `/api/admin/masukan`, PUT `/{id}/status` atau `/{id}/tanggapan` |
+| Verifikasi admin | `/api/admin/verifikasi`, GET `/{id}/dokumen`, PUT `/{id}/review` atau `/{id}/revoke` |
+| Pengajuan pendidikan | GET/POST `/api/penumpang/verifikasi`, multipart `document` |
+| Kotak masuk | `/api/penumpang/inbox`, PUT `/{id}/dibaca` atau `/dibaca-semua` |
+| Lapor | GET/POST `/api/layanan/masukan` |
+| Supir | GET `/api/sopir/jadwal`, `/jadwal/{id}`, `/perjalanan` |
+| Mulai/tiba/selesai | POST `/api/sopir/perjalanan/mulai`, PUT `/{id}/halte` atau `/{id}/selesai` |
 
-Client menyertakan `credentials: include`. Jika autentikasi memakai cookie lintas origin lokal, backend perlu CORS origin frontend yang tepat dan `credentials: true`. Gunakan JSON sukses `{ "data": ... }`, error `{ "message": "..." }` dengan kode HTTP yang sesuai; jangan mengirim kredensial atau rincian SQL ke browser.
+Web dan API berbagi cookie HTTP-only `smartstop_session`. Guard Blade memeriksa sesi aktif/peran. Form web memakai CSRF; fetch same-origin memakai cookie/header CSRF, mutasi API tetap dijaga origin backend. Respons tetap `{data: ...}` / `{message: ...}`. UI menunggu konfirmasi server sebelum menyatakan berhasil.
 
-Katalog menerima `hubs` berisi `id`, `name`, `subtitle`, `type`, `photo`, `stops: { bukateja?: stopName, bulupitu?: stopName }`, `connection`, `feature`. Infrastruktur menerima `facilities` berisi `stopName`, `description`, `verified`. Backend dapat memakai stop ID secara internal; adapter UI memetakan ID ke nama tampilan. Data fasilitas yang belum ada tidak diasumsikan tersedia.
+`/demo/admin` terpisah dari `/admin`, mati default dan ditolak pada production. Data demo tidak dimutasi lewat API. Dokumen pendidikan tidak disalin ke aset publik/localStorage; hanya endpoint admin berotorisasi yang menyediakan file. Penyimpanan dokumen saat ini mengikuti backend tim; object storage/retensi tetap tanggung jawab backend.
 
-## Alur tiket dan laporan supir
+## Kontrak tiket operasional
 
-1. Admin menetapkan supir, bus, rute, serta **ID perjalanan/keberangkatan**. Satu bus dapat mempunyai perjalanan berbeda; tiket harus terkait perjalanan tertentu.
-2. Server quote menerima trip ID, halte asal/tujuan, serta daftar penumpang dan referensi dokumen teman. Server menghitung tarif berdasarkan kategori dan verifikasi; abaikan harga/kelayakan yang dikirim browser.
-3. File kartu disimpan di storage privat. MySQL menyimpan file key, pemilik, status pemeriksaan dan metadata. File key diverifikasi kepemilikannya; URL akses pemeriksaan dibatasi untuk pihak berwenang. Frontend belum mengimplementasikan upload langsung/signed URL.
-4. Tiket baru `reserved` / `booked`. **Reservasi tidak langsung menjadi penumpang di dalam bus.** Konfirmasi naik memindahkan tiket ke `boarded` dan menambah penumpang sesuai jumlah orang.
-5. Laporan supir minimal `{ tripId, stopId/stopIndex, movement, eventId }`. Backend memeriksa identitas supir dan penugasannya. Kirim kembali snapshot setelah perubahan berhasil.
-6. Saat `at_stop` di tujuan, server menyelesaikan tiket `boarded` yang berakhir di halte tersebut dan mengurangi jumlah penumpang sesuai kuantitas. Laporan ulang memakai event ID yang sama atau tiket yang sudah selesai **tidak boleh mengurangi dua kali**. Jalankan pembaruan tiket dan okupansi dalam transaksi.
-7. Kapasitas diperiksa untuk segmen perjalanan terkait agar pesanan bersamaan tidak membuat kelebihan kapasitas. Pembayaran dan QR resmi berasal dari server/penyedia pembayaran, bukan tombol simulasi frontend.
-8. Beranda, peta, dan dashboard supir membaca sumber status yang sama. UI menampilkan waktu laporan agar penumpang tahu keterkinian data.
+Mode live menampilkan formulir dan riwayat di /tiket setelah penumpang login. Satu pesanan memuat satu hingga lima tiket. Pembayaran dilakukan tunai per tiket ketika naik.
 
-Contoh: 26 orang, 4 orang berstatus `boarded` bertujuan Jompo. Setelah supir melaporkan tiba di Jompo, server menghasilkan 22 orang. Pengulangan laporan yang sama tetap menghasilkan 22.
+| Metode dan URL | Input atau hasil |
+| --- | --- |
+| GET /api/layanan/jadwal dan /api/layanan/koridor | ID jadwal, hari WIB, armada, ID rute dan urutan ID halte. |
+| POST /api/penumpang/kode-pendamping | Akun teman membuat kode sekali pakai yang berlaku 15 menit. Bagikan hanya kepada pemesan. |
+| POST /api/penumpang/pesanan | Kirim request_key (UUID), schedule_id, service_date (YYYY-MM-DD), origin_id, destination_id, dan companions (maksimal empat objek berisi name dan code opsional). Respons data memuat total rupiah dan tickets. |
+| GET /api/penumpang/pesanan | Hingga 100 pesanan terbaru milik pemesan, lengkap dengan kode, harga, kategori, status perjalanan dan pembayaran per tiket. |
+| POST /api/sopir/perjalanan/{id}/tiket | Kirim code dan confirm_cash=false untuk melihat nama dan nominal. Setelah menerima tunai, kirim confirm_cash=true untuk mencatat pembayaran dan naik dalam satu transaksi. |
+| PUT /api/sopir/perjalanan/{id}/halte | Kirim stop_id. Respons data berisi last_stop_id, reported_at, passengers dan capacity. Pengiriman berulang aman. |
+| GET /status-armada dan /api/penumpang/bus | Menampilkan posisi terakhir, waktu laporan, kapasitas dan jumlah yang sudah naik. ETA kosong saat belum ada prediksi. |
 
-## Pemeriksaan saat integrasi
+Untuk mencoba ulang pemesanan setelah gangguan jaringan, kirim isi dan request_key yang sama. Respons mengembalikan pesanan asli. Perubahan isi dengan kunci yang sama menghasilkan 409. Ketersediaan kursi diperiksa per segmen dan keberangkatan dalam transaksi database. Pesanan sebelum keberangkatan terikat pada jadwal dan tanggal, lalu menerima trip_id ketika supir memulai perjalanan.
 
-- Login/role admin, supir, penumpang; kategori umum/pelajar dipisahkan dari role.
-- Data kosong, satu arah tanpa bus, snapshot gagal/terlambat, kapasitas penuh, halte terlewat.
-- Jadwal WIB dan waktu yang sudah lewat; server tetap otoritatif.
-- Kartu teman kosong/invalid/belum disetujui; jangan menganggap file yang dipilih telah diverifikasi.
-- Simpan admin lalu refresh dan periksa lewat endpoint baca, bukan hanya notifikasi berhasil di UI.
-- Reservasi, konfirmasi naik, tiba di tujuan, laporan ganda, dan pesanan bersamaan.
+Tarif pemesan dan teman dengan kode pendamping berasal dari verifikasi pendidikan aktif masing-masing akun. Teman yang hanya dicatat namanya dikenai tarif umum. Server menyimpan tarif saat memesan. Saat supir mengonfirmasi uang diterima, status berubah dari reserved/pending menjadi boarded/paid. Saat tujuan tercapai, status menjadi completed/paid. Jika asal sudah dilewati sebelum naik, tiket menjadi expired/void. Jika supir melompati beberapa halte, server memproses tujuan yang turut terlewati.
+
+## Menyiapkan lingkungan tim
+
+1. Dari root Laravel jalankan php scripts/setup-laravel.php, composer install, npm ci, dan npm run build.
+2. Siapkan MySQL, isi DB_* dalam .env lokal, tinjau php artisan migrate --pretend, kemudian jalankan php artisan migrate pada database tujuan. SMARTSTOP_DATA_MODE=live mengaktifkan alur operasional di Blade.
+3. Pada database uji kosong jalankan php artisan db:seed --class=TransitTestSeeder. Seeder lokal menyediakan tiga halte termasuk Jompo, satu rute, bus 30 kursi, tarif, penugasan supir uji dan jadwal harian. Password akun fixture diacak. Untuk uji manual gunakan akun supir milik tim yang ditetapkan admin pada jadwal. Gunakan data dan penugasan operator untuk produksi.
+4. Untuk email sungguhan atur OTP_MODE=email, MAIL_MAILER=smtp, MAIL_HOST, MAIL_PORT, MAIL_SCHEME, MAIL_USERNAME, MAIL_PASSWORD dan MAIL_FROM_ADDRESS menurut penyedia SMTP. Setelah mengubah konfigurasi lokal jalankan php artisan config:clear. Pengujian lokal menggunakan penerima SMTP di loopback dan memverifikasi kode yang diterima.
+5. Simpan APP_KEY secara privat dan pertahankan saat deploy. Dokumen baru dienkripsi memakai kunci aplikasi sebelum disimpan di database. Endpoint unduhan admin juga mendukung dokumen lama. Batasi akses ke backup database dan kunci.
+6. Admin mengisi daftar fasilitas, URL HTTPS foto, dan koordinat di modul halte. Tandai verifikasi setelah operator memeriksa data lapangan. Halaman infrastruktur membaca hasilnya dari /api/halte.
+
+## Uji penerimaan
+
+Jalankan php artisan test, npm test, dan npm run build. PassengerLifecycleTest memeriksa pemesanan ulang, tarif individual, verifikasi admin, dokumen privat, pembayaran tunai, serta laporan Jompo. Tes default memakai SQLite in-memory. Untuk tes kasus tersebut pada database MySQL terisolasi bernama smartstop_backend_test, gunakan konfigurasi PHPUnit lokal yang mengarah ke .env database uji dan jalankan hanya tests/Feature/PassengerLifecycleTest.php setelah migrasi.
+
+Dari 26 tiket yang telah dikonfirmasi naik, empat bertujuan Jompo. Laporan Jompo pertama menghasilkan 22 dan laporan kedua tetap 22. Jalankan `php tests/Integration/last-seat.php` pada database uji MySQL tersebut. Uji kursi terakhir memakai dua koneksi database yang mengirim reservasi pada saat bersamaan. Hasil yang diharapkan satu tiket tersimpan dan satu respons 409.
