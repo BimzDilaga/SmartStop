@@ -1,33 +1,59 @@
-# SmartStop
-Website SmartStop Project MK — **Laravel 11 + React/Vite**.
+# SmartStop — Laravel Blade
 
-## Persiapan Backend Laravel 11 & Hashing Admin
+Website penumpang, panel admin, dan dashboard supir menggunakan **Laravel 12, PHP, Blade, CSS, dan JavaScript native**. React, React Router, server Express, serta entry SPA telah dihapus. Vite hanya membangun CSS/JS Laravel; website dibuka pada server Laravel, bukan port Vite.
 
-1. Salin `.env.example` menjadi `.env` dan isi konfigurasi database MySQL (`DB_*`), `OTP_SECRET`, serta akun admin (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` minimal 12 karakter).
-2. Install dependensi PHP & generate key Laravel:
-   ```bash
-   composer install
-   php artisan key:generate
-   ```
-3. Jalankan migrasi & seeder (password admin otomatis di-hash menggunakan **Bcrypt cost 12**):
-   ```bash
-   php artisan migrate --seed
-   ```
-   Atau buat akun admin lewat Artisan command:
-   ```bash
-   php artisan smartstop:create-admin
-   ```
-   Untuk memeriksa dan mengonversi akun admin lama yang belum ter-hash ke Bcrypt:
-   ```bash
-   php artisan smartstop:hash-admins
-   ```
-4. Jalankan server Laravel & Vite:
-   ```bash
-   php artisan serve --host=127.0.0.1 --port=8000
-   npm install
-   npm run dev
-   ```
+## Menjalankan setelah clone atau pull
 
-Panduan endpoint, mode demo/API, status integrasi, dan alur tiket–supir: [docs/FRONTEND_API.md](docs/FRONTEND_API.md).
+Butuh PHP 8.2+, Composer, dan Node.js yang memenuhi versi Vite di lockfile. Aktifkan ekstensi PHP `pdo_mysql`, `pdo_sqlite` (test), `mbstring`, `openssl`, `fileinfo`, dan `zip`. Dari root SmartStop:
 
-Uji logika frontend: `node --test tests/frontend.test.mjs`. Uji PHPUnit: `php artisan test`. Build: `npm run build`.
+```bash
+composer install
+composer setup:local
+npm ci
+npm run build
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Buka **http://127.0.0.1:8000**. Halaman pertama beranda publik; login di kanan atas. `setup:local` membuat folder runtime dan `.env` jika belum ada, lalu melengkapi `APP_KEY`/`OTP_SECRET` yang kosong. Konfigurasi yang sudah terisi dipertahankan; tidak ada migrasi/seed otomatis. Jangan push `.env` pribadi.
+
+File `.env.local` lama yang seluruh variabelnya berawalan `VITE_` diarsipkan di folder yang sama sebagai `.env.react-legacy` (tetap diabaikan Git), agar tidak menimpa pembacaan `.env` oleh server Laravel. File `.env.local` yang memuat konfigurasi lain dipertahankan dan perlu diperiksa pemiliknya.
+
+Saat mengedit CSS/JS, jalankan `npm run dev` pada terminal kedua, tetap buka port Laravel 8000. Untuk demo tanpa Vite aktif, hentikan Vite lalu `npm run build`. Jika `public/hot` tertinggal setelah Vite berhenti mendadak, hapus file itu dan build ulang.
+
+## Halaman
+
+| Alamat | Fungsi |
+| --- | --- |
+| `/` atau `/jadwal` | Beranda, rencana rute, ringkasan dan progres bus |
+| `/peta-halte` | Skema halte, posisi bus, pantauan armada, lanjut pemesanan |
+| `/koridor`, `/infrastruktur` | Katalog koridor dan fasilitas halte |
+| `/tiket`, `/pembayaran`, `/struk` | Simulasi tiket umum/pelajar dan rombongan |
+| `/masuk`, `/daftar`, `/verifikasi-email` | Login penumpang, registrasi dan OTP |
+| `/profil`, `/verifikasi-pendidikan`, `/inbox` | Akun, pengajuan pendidikan, notifikasi |
+| `/lapor` | Kritik/saran dan tanggapan |
+| `/admin/masuk`, `/admin` | Login dan dashboard admin |
+| `/supir/masuk`, `/supir` | Login dan penugasan supir |
+
+Admin mengelola akun, verifikasi pendidikan, halte, rute, kendaraan, jadwal, tarif, informasi, serta masukan melalui API Laravel tim. Admin/supir memerlukan sesi dengan peran yang sesuai; kategori pelajar tidak memberi akses admin.
+
+## Data contoh dan MySQL
+
+Default `.env.example`: `SMARTSTOP_DATA_MODE=demo` untuk memeriksa desain tanpa database. Rute, posisi bus, penumpang, dan ETA publik ditandai simulasi. Login, panel admin asli, dokumen, inbox, laporan, dan dashboard supir tetap memerlukan backend/database.
+
+Untuk pratinjau admin tanpa akun, set `SMARTSTOP_DEMO_ADMIN=true` pada `.env` lokal dan buka `/demo/admin`. Perubahan hanya di memori halaman, hilang saat reload. Demo ditolak pada production dan tidak membuka API admin.
+
+Tim backend mengisi `DB_*` masing-masing lalu meninjau dan menjalankan `php artisan migrate` serta `php artisan smartstop:create-admin` pada database miliknya. Set `SMARTSTOP_DATA_MODE=live` untuk membaca halte/rute aktif, tarif, dan perjalanan supir dari MySQL. Data kosong/gagal tidak diganti bus contoh. Atur `OTP_MODE` dan `MAIL_*` untuk email tim. Registrasi mengikuti backend sekarang: umum → verifikasi email → ajukan pendidikan → diperiksa admin.
+
+**Batas integrasi:** tiket/pembayaran masih simulasi sesi (`SMARTSTOP_TICKET_DEMO=true`), tanpa transaksi uang, tiket database, atau perubahan okupansi. Set `false` untuk menolak simulasi. Backend masih perlu layanan tiket, boarding, penurunan otomatis saat laporan tiba, serta ETA/okupansi. Lihat [panduan integrasi](docs/FRONTEND_API.md).
+
+## Struktur dan pemeriksaan
+
+`routes/web.php` → `app/Http/Controllers/Web` → `resources/views`. Interaksi di `resources/js/modules`, gaya di `resources/css`, aset di `public/images`. API/migrasi tim tetap di `routes/api.php`, `app/Http/Controllers/Api`, `database/migrations`.
+
+```bash
+php artisan test
+npm test
+npm run build
+```
+
+PHPUnit memaksa SQLite `:memory:` dan sesi `array`, sehingga tidak memigrasi atau mengosongkan MySQL tim. Setelah pull dependensi, jalankan `composer install`, `composer setup:local`, `npm ci`, `npm run build`. `vendor`, `node_modules`, `.env`, build, runtime tidak dikirim lewat Git; lockfile dan `.env.example` disertakan.

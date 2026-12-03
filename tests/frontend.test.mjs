@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTicketDraft, createTicketOrder, validateTicketDraft, cardFileError, todayWib, departureIsPast } from "../src/ticketModel.js";
-import { createDemoFleet, advanceDemoFleet, arrivalAt, ticketQuote } from "../src/fleet.js";
-import { normalizeFleetSnapshot } from "../src/services/fleetAdapter.js";
-import { createApiClient, createSmartStopApi, ApiError } from "../src/services/smartstopApi.js";
+import { createTicketDraft, createTicketOrder, validateTicketDraft, cardFileError, todayWib, departureIsPast } from "../resources/js/domain/ticketModel.js";
+import { createDemoFleet, advanceDemoFleet, arrivalAt, ticketQuote } from "../resources/js/domain/fleet.js";
+import { normalizeFleetSnapshot } from "../resources/js/services/fleetAdapter.js";
+import { createApiClient, createSmartStopApi, ApiError } from "../resources/js/services/smartstopApi.js";
 
 const now = new Date("2026-11-27T13:00:00Z");
 const trip = { from: "Terminal Bulupitu", to: "Terminal Bukateja" };

@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'smartstop.auth' => RequireSessionAuth::class,
             'smartstop.role' => RequireRole::class,
             'smartstop.origin' => RequireOrigin::class,
+            'web.role' => \App\Http\Middleware\RequireWebRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

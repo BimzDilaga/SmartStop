@@ -1,6 +1,6 @@
 {
   "name": "SmartStop",
-  "description": "SmartStop — Platform Website & Panel Admin Transportasi Publik Koridor 1 Purwokerto–Purbalingga berbasis Laravel & React.",
+  "description": "SmartStop — Website dan panel admin transportasi publik menggunakan Laravel Blade.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

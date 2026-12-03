@@ -1,12 +1,12 @@
 {
     "name": "smartstop/web",
     "type": "project",
-    "description": "SmartStop Web & Admin Platform (Laravel 11 + React)",
-    "keywords": ["laravel", "smartstop", "trans-jateng", "react"],
+    "description": "SmartStop Web & Admin Platform — Laravel Blade",
+    "keywords": ["laravel", "blade", "smartstop", "trans-jateng"],
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "laravel/framework": "^11.0",
+        "laravel/framework": "^12.0",
         "laravel/tinker": "^2.9"
     },
     "require-dev": {
@@ -29,6 +29,8 @@
         }
     },
     "scripts": {
+        "setup:local": "@php scripts/setup-laravel.php",
+        "test": "@php artisan test",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

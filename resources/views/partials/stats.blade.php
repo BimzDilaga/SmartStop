@@ -1,0 +1,3 @@
+<div class="service-stats">
+    @foreach([['ARMADA TERDAFTAR', count($transit['fleet']).' Bus', $demo ? 'Armada pada data contoh' : 'Armada dilaporkan operator', 'bus'], ['ARAH PERJALANAN', count($transit['directions']).' Arah', 'Lintasan pergi dan pulang', 'route'], ['TITIK PADA LINTASAN', array_sum(array_map(fn($r) => count($r['stops']), $transit['directions'])).' Entri', 'Termasuk titik asal setiap arah', 'pin'], ['AKSESIBILITAS', 'Per halte', 'Ketersediaan perlu diverifikasi', 'access']] as [$label,$value,$description,$icon])<article class="service-stat" data-reveal><div><span>{{ $label }}</span><x-icon :name="$icon" /></div><strong>{{ $value }}</strong><p>{{ $description }}</p></article>@endforeach
+</div>

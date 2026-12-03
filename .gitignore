@@ -12,4 +12,10 @@ coverage/
 /storage/framework/sessions/*
 /storage/framework/views/*.php
 .phpunit.result.cache
+/.cache/
+/public/build/
+/public/hot
+/storage/framework/cache/
+/.aistudio/
+/public/assets/aistudio/
 

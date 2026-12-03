@@ -13,7 +13,7 @@ class RequireOrigin
         $origin = $request->header('Origin');
         $allowed = (string) config('smartstop.frontend_origin', '');
 
-        if ($request->method() !== 'GET' && $origin !== null && $origin !== '' && $allowed !== '' && $origin !== $allowed) {
+        if ($request->method() !== 'GET' && $origin !== null && $origin !== '' && !in_array($origin, array_filter([$allowed, $request->getSchemeAndHttpHost()]), true)) {
             return response()->json([
                 'message' => 'Origin tidak diizinkan',
             ], 403);
