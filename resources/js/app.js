@@ -4,10 +4,12 @@ import { initTickets } from './modules/tickets.js';
 import { initAccount } from './modules/account.js';
 import { initAdmin } from './modules/admin.js';
 import { initStationMap } from './modules/station-map.js';
+import { initReports } from './modules/reports.js';
 
 initSite();
 initTracking();
 initStationMap();
+initReports();
 initTickets();
 initAccount();
 initAdmin();

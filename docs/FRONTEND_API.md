@@ -43,6 +43,18 @@ Belum ada endpoint tiket/pembayaran/boarding. Frontend tidak membuat transaksi a
 
 Admin menetapkan bus/rute/supir/hari/jam melalui jadwal. Supir hanya boleh mengubah perjalanan penugasannya. Kepemilikan, kapasitas, urutan, konkurensi, idempotensi, otorisasi wajib dijaga server.
 
+## Lapor dan pekerjaan integrasi berikutnya
+
+Halaman `/lapor` memakai `resources/views/pages/lapor.blade.php`, `resources/css/components/report.css` dan `resources/js/modules/reports.js`. Tampilan mengikuti ekspor Lapor yang diberikan pengguna. Navbar tetap glassmorphism dan mengikuti scroll. Lokasi dari query `halte` serta kategori kebersihan/antrean dari `kategori` diteruskan dari Peta Halte.
+
+Pengiriman yang tersedia: **POST `/api/layanan/masukan`** dengan `{category, subject, message}`, sesi penumpang/supir dan CSRF. Topik UI dipetakan ke enum backend `Keluhan` atau `Lainnya`. Lokasi, waktu WIB, urgensi, kontak opsional dan rincian disimpan di `message`, bukan dibuang. Frontend membatasi judul 150 dan pesan di bawah 5.000 karakter. Konfirmasi hanya muncul setelah server menerima laporan; kegagalan mempertahankan isi form. GET endpoint yang sama memuat riwayat pribadi dan tanggapan. Admin diarahkan ke pengelolaan laporan; tamu diminta masuk sebelum mengirim. Kontak kosong tidak berarti anonim: backend masih menghubungkan laporan dengan akun.
+
+Nomor hotline/WhatsApp belum tersedia menurut pengguna, jadi kartu berstatus **Segera tersedia** tanpa tautan telepon atau WhatsApp contoh. Statistik memakai nilai contoh hanya di mode demo. Backend dapat memasok `transit.feedback.statistics` berisi string tampilan `completion`, `responseTime`, `resolvedThisWeek`, `serviceHours`, `connectivity`; mode live tanpa nilai menampilkan tanda kosong.
+
+Lampiran foto **belum diaktifkan**, karena endpoint saat ini tidak menyimpan berkas. Setelah backend mendukung multipart field `evidence`, validasi JPG/PNG/WebP maksimal 5 MB, penyimpanan privat dan akses operator berotorisasi, set `transit.feedback.attachmentsEnabled=true`. Frontend sudah memiliki pemilihan/drag-drop, pratinjau lokal, hapus foto dan pengiriman multipart. Object URL dibersihkan, foto tidak disimpan ke localStorage. Jangan menyalakan flag sebelum backend benar-benar menyimpan lampiran.
+
+Backend berikutnya: kolom terstruktur untuk topik/lokasi/waktu/urgensi/kontak, aturan penanganan urgensi, lampiran privat dan retensi, statistik agregat, nomor bantuan terverifikasi; endpoint anonim hanya bila kebijakan dan anti-spam sudah disepakati. Tidak ada perubahan controller, migrasi, `.env` atau database tim dalam pekerjaan visual ini. Tes API memakai SQLite memory.
+
 ## Peta halte dan kontrak tampilan
 
 `resources/views/pages/peta.blade.php` dan `resources/js/modules/station-map.js` memakai data Laravel yang sama. ID rute dinamis didukung. Papan kedatangan menyaring perjalanan yang melewati halte pilihan, mengeluarkan bus yang sudah lewat/selesai, dan mengurutkan ETA yang tersedia. Nilai `arrivalByStop[index] = {state: 'approaching', minutes: 7}` boleh ditambahkan ke snapshot; tanpa ETA server, mode live menulis **Estimasi belum tersedia**. `passengers: null` tetap berarti belum tersedia, bukan nol.
