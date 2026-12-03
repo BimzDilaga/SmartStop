@@ -1,0 +1,41 @@
+const express = require("express");
+const db = require("../db");
+const { requireAuth, requireRole } = require("../middleware/authMiddleware");
+const router = express.Router();
+
+router.get("/", requireAuth, requireRole("penumpang"), async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+        const [rows] = await db.execute(`
+            SELECT k.id, k.name, k.status,
+                   p.status AS trip_status,
+                   r.name AS route_name, r.direction, p.last_stop_id,
+                   h.name AS last_stop_name,
+                   (SELECT h2.name
+                    FROM rute_halte rh2
+                    JOIN halte h2 ON h2.id = rh2.stop_id
+                    WHERE rh2.route_id = p.route_id
+                      AND rh2.urutan > rh.urutan
+                    ORDER BY rh2.urutan ASC
+                    LIMIT 1) AS next_stop_name
+            FROM kendaraan k
+            LEFT JOIN perjalanan p ON p.id = (
+                SELECT p2.id FROM perjalanan p2
+                WHERE p2.vehicle_id = k.id AND p2.status = 'Berjalan'
+                ORDER BY p2.started_at DESC, p2.id DESC LIMIT 1
+            )
+            LEFT JOIN rute r ON r.id = p.route_id
+            LEFT JOIN halte h ON h.id = p.last_stop_id
+            LEFT JOIN rute_halte rh ON rh.route_id = p.route_id
+                AND rh.stop_id = p.last_stop_id
+            WHERE k.active = TRUE
+            ORDER BY k.id
+        `);
+        res.json({ data: rows });
+    } catch (error) {
+        console.error("Passenger bus API:", error.message);
+        res.status(500).json({ message: "Gagal mengambil posisi bus" });
+    }
+});
+
+module.exports = router;

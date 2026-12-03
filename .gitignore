@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+/vendor/
+/bootstrap/cache/*.php
+/storage/logs/*.log
+/storage/framework/sessions/*
+/storage/framework/views/*.php
+.phpunit.result.cache
+

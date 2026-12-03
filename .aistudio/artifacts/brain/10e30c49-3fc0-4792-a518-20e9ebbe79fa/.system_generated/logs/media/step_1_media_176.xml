@@ -1,0 +1,27 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@color/surface">
+    <TextView android:id="@+id/serviceTitle" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="128dp" android:gravity="center_vertical"
+        android:background="@drawable/bg_header" android:padding="22dp" android:textSize="20sp"
+        android:textStyle="bold" android:textColor="@color/surface" />
+    <ToggleButton android:id="@+id/mapDirection" android:layout_width="match_parent" android:layout_height="48dp"
+        android:textOff="Arah pergi · ke Bukateja" android:textOn="Arah pulang · ke Bulupitu" android:visibility="gone" />
+    <com.smartstop.app.CorridorDiagram android:id="@+id/diagram" android:layout_width="match_parent"
+        android:layout_height="220dp" android:contentDescription="Skema lintasan Koridor 1" android:visibility="gone" />
+    <EditText android:id="@+id/stopFilter" android:layout_width="match_parent"
+        android:layout_height="48dp" android:layout_margin="16dp" android:background="@drawable/bg_field"
+        android:paddingHorizontal="14dp" android:singleLine="true" android:textSize="14sp"
+        android:hint="Cari nama halte" android:visibility="gone" />
+    <TextView android:id="@+id/serviceStatus" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:padding="16dp" android:textColor="@color/text_secondary" />
+    <ListView android:id="@+id/serviceRows" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:paddingHorizontal="16dp"
+        android:divider="@android:color/transparent" android:dividerHeight="12dp" android:clipToPadding="false" android:paddingBottom="12dp" />
+    <Button android:id="@+id/serviceSecondary" android:layout_width="match_parent"
+        android:layout_height="48dp" android:layout_marginHorizontal="16dp" android:textAllCaps="false"
+        android:background="@drawable/bg_dashboard_card" android:textColor="@color/brand_blue" android:visibility="gone" />
+    <Button android:id="@+id/serviceAction" android:layout_width="match_parent"
+        android:layout_height="48dp" android:layout_margin="16dp" android:textAllCaps="false"
+        android:textColor="@color/surface" android:background="@drawable/bg_primary_button" android:visibility="gone" />
+</LinearLayout>

@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">SmartStop</string>
+    <string name="role_passenger"><b>Penumpang</b>\n<small>Cek jadwal</small></string>
+    <string name="role_driver"><b>Sopir</b>\n<small>Update bus</small></string>
+    <string name="role_admin"><b>Admin</b>\n<small>Verifikasi</small></string>
+</resources>
