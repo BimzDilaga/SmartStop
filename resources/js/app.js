@@ -7,8 +7,10 @@ import { initStationMap } from './modules/station-map.js';
 import { initReports } from './modules/reports.js';
 
 import { initLiveTickets } from './modules/liveTickets.js';
+import { initLiveCheckout } from './modules/liveCheckout.js';
 
 initLiveTickets();
+initLiveCheckout();
 initSite();
 initTracking();
 initStationMap();

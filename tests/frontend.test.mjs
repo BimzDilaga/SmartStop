@@ -6,6 +6,38 @@ import { normalizeFleetSnapshot } from "../resources/js/services/fleetAdapter.js
 import { createApiClient, createSmartStopApi, ApiError } from "../resources/js/services/smartstopApi.js";
 import { locateBus, stationArrival, incomingBuses, stationBooking } from "../resources/js/domain/station.js";
 import { wibDateTimeInput, evidenceError, buildFeedbackPayload, validateFeedbackDraft } from "../resources/js/domain/feedback.js";
+import { paymentView, ticketView } from "../resources/js/domain/paymentView.js";
+
+test('payment UI keeps pending online tickets unpaid and blocks expired or late payments', () => {
+  const order = {payment:{status:'pending'},tickets:[{payment_method:'midtrans',payment_status:'pending',status:'reserved'}]};
+  assert.equal(paymentView(order).allPaid,false);
+  assert.equal(paymentView(order).canPay,true);
+  assert.equal(ticketView(order.tickets[0],order).label,'Menunggu pembayaran');
+  order.payment.status='paid'; order.tickets[0].payment_status='paid';
+  assert.equal(paymentView(order).usable,true);
+  order.payment.needs_refund=true;
+  assert.equal(paymentView(order).canPay,false);
+  assert.equal(paymentView(order).usable,false);
+  assert.equal(ticketView(order.tickets[0],order).label,'Tidak dapat digunakan');
+});
+
+test('cash group summary is not fully paid after only one ticket is paid', () => {
+  const order = {tickets:[{payment_method:'cash',payment_status:'paid',status:'boarded'},{payment_method:'cash',payment_status:'pending',status:'reserved'}]};
+  assert.equal(paymentView(order).state,'partial');
+  assert.equal(paymentView(order).allPaid,false);
+  assert.equal(ticketView(order.tickets[0],order).label,'Sudah naik');
+  assert.equal(ticketView(order.tickets[1],order).label,'Bayar saat naik');
+  order.tickets[1].payment_status='paid';
+  assert.equal(paymentView(order).state,'paid');
+});
+
+test('failed and unknown online statuses never authorize boarding in the UI', () => {
+  for (const state of ['failed','cancelled','expired','refunded','review','unknown','initializing']) {
+    const order={payment:{status:state},tickets:[{payment_method:'midtrans',payment_status:state,status:'reserved'}]};
+    assert.equal(paymentView(order).usable,false);
+    if (['review','unknown','initializing'].includes(state)) assert.equal(paymentView(order).canPay,false);
+  }
+});
 
 const now = new Date("2026-11-27T13:00:00Z");
 const trip = { from: "Terminal Bulupitu", to: "Terminal Bukateja" };

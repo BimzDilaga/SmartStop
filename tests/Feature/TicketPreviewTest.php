@@ -59,10 +59,10 @@ class TicketPreviewTest extends TestCase
         $this->post('/tiket/tinjau', $this->booking())->assertRedirect('/pembayaran');
         config(['smartstop.data_mode' => 'live']);
         $this->get('/tiket')->assertSee('Masuk sebagai penumpang')->assertDontSee('id="ticket-form"', false);
-        $this->get('/pembayaran')->assertRedirect('/tiket');
+        $this->get('/pembayaran')->assertOk()->assertSee('Masuk untuk melihat pesanan');
         $this->post('/tiket/tinjau', $this->booking())->assertStatus(503);
         $this->post('/pembayaran/simulasi')->assertStatus(503);
-        $this->get('/struk')->assertRedirect('/tiket');
+        $this->get('/struk')->assertOk()->assertSee('Masuk untuk melihat pesanan');
     }
 
     public function test_ticket_preview_can_be_disabled_by_backend_configuration(): void

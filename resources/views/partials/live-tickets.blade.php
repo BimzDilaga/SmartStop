@@ -1,27 +1,26 @@
-<main class="service-container" id="main-content">
-<h1>Tiket perjalanan</h1>
+<main class="service-container commerce-main" id="main-content" data-commerce-booking>
+<x-ticket-steps :step="1" />
+<div class="ticket-hero"><div><p class="service-eyebrow">LAYANAN PERJALANAN SMARTSTOP</p><h1>Pesan tiket perjalanan.</h1><p>Pilih rute, tentukan jadwal, dan siapkan perjalanan bersama teman.</p></div><span class="ticket-hero-icon"><x-icon name="bus" /></span><span class="ticket-hero-stage">01 · Pemesanan tiket</span></div>
 @if($user?->role !== 'penumpang')
-<p>Masuk sebagai penumpang untuk memesan dan melihat tiket.</p><a href="{{ route('auth.masuk') }}" class="service-button">Masuk</a>
+<section class="ticket-form-card commerce-empty"><span class="ticket-section-icon"><x-icon name="user" /></span><h2>Masuk sebagai penumpang</h2><p>Pesan dan lihat tiket perjalanan dari akunmu.</p><a href="{{ route('auth.masuk') }}" class="service-button">Masuk ke akun</a></section>
 @else
-<section class="ticket-form-card">
-<form data-live-booking>
-<label>Tanggal perjalanan <input type="date" name="service_date" value="{{ now('Asia/Jakarta')->format('Y-m-d') }}" required></label>
-<label>Jadwal dan armada <select name="schedule_id" required></select></label>
-<label>Halte asal <select name="origin_id" required></select></label>
-<label>Halte tujuan <select name="destination_id" required></select></label>
-<p>Tiket utama untuk {{ $user->name }}. Pilih cara pembayaran pesanan.</p>
-<label>Metode pembayaran <select name="payment_method">@if(config('midtrans.server_key'))<option value="midtrans">Bayar online melalui Midtrans</option>@endif<option value="cash">Tunai saat naik</option></select></label>
-<details><summary>Tambah teman perjalanan</summary>
-<p>Isi nama untuk tarif umum. Untuk memakai verifikasi akun teman, masukkan juga kode pendamping miliknya.</p>
-@for($i=1;$i<=4;$i++)
-<label>Nama teman {{ $i }} <input name="friend" maxlength="100"></label>
-<label>Kode pendamping {{ $i }} <input name="proof" maxlength="32" autocomplete="off"></label>
-@endfor
-</details>
-<button class="service-button" type="submit">Pesan tiket</button>
-<p role="status" data-order-status></p>
-</form></section>
-<section class="ticket-form-card"><h2>Tiket saya</h2><div data-orders></div></section>
-<section class="ticket-form-card"><h2>Kode pendamping saya</h2><p>Berikan kode sekali pakai ini kepada orang yang memesankan tiketmu. Berlaku 15 menit.</p><button type="button" data-proof>Buat kode</button> <output data-proof-result></output></section>
+<div class="ticket-workspace commerce-workspace"><div class="commerce-form-column">
+<div class="ticket-account-banner"><span class="ticket-section-icon"><x-icon name="{{ $category === 'umum' ? 'user' : 'shield' }}" /></span><div><h2>Akun {{ ucfirst($category) }}</h2><p>{{ $category === 'umum' ? 'Perjalanan untuk semua. Teman tanpa kode pendamping mengikuti tarif umum.' : 'Tarif pendidikan mengikuti verifikasi masing-masing penumpang. Gunakan kode pendamping untuk akun teman.' }}</p></div></div>
+<form id="live-booking" data-live-booking>
+<section class="ticket-form-card"><div class="ticket-section-heading"><span class="ticket-section-icon">1</span><div><h2>Detail perjalanan</h2><p>Tentukan halte dan jadwal keberangkatanmu.</p></div></div>
+<div class="ticket-fields"><label class="ticket-field"><span>HALTE ASAL</span><select name="origin_id" required><option value="">Pilih jadwal dahulu</option></select></label><label class="ticket-field"><span>HALTE TUJUAN</span><select name="destination_id" required><option value="">Pilih halte asal</option></select></label><label class="ticket-field"><span>TANGGAL PERJALANAN · WIB</span><input type="date" name="service_date" value="{{ now('Asia/Jakarta')->format('Y-m-d') }}" min="{{ now('Asia/Jakarta')->format('Y-m-d') }}" required></label><label class="ticket-field"><span>JADWAL & ARMADA</span><select name="schedule_id" required><option value="">Memuat jadwal…</option></select></label></div>
+<p class="ticket-route-info" role="status" data-schedule-note>Memuat jadwal yang tersedia…</p></section>
+<section class="ticket-form-card"><div class="ticket-section-heading"><span class="ticket-section-icon">2</span><div><h2>Tiket Anda</h2><p>Penumpang utama dari akunmu.</p></div></div><div class="ticket-owner"><span class="owner-avatar">{{ mb_strtoupper(mb_substr($user->name,0,1)) }}</span><div><strong>{{ $user->name }}</strong><span class="commerce-small">{{ ucfirst($category) }} · tarif sesuai kategori akun</span></div><span class="commerce-owner-fare">{{ isset($transit['fares'][$category]) ? 'Rp'.number_format($transit['fares'][$category],0,',','.') : 'Tarif belum tersedia' }}</span></div></section>
+<section class="ticket-form-card"><div class="ticket-friends-heading"><div class="ticket-section-heading"><span class="ticket-section-icon">3</span><div><h2>Tambah tiket teman</h2><p>Satu pesanan maksimal lima penumpang.</p></div></div><div class="ticket-counter" role="group" aria-label="Jumlah teman"><button type="button" data-live-minus aria-label="Kurangi tiket teman" disabled>−</button><output data-live-count aria-live="polite">0</output><button type="button" data-live-plus aria-label="Tambah tiket teman">+</button></div></div>
+<p class="ticket-route-info">Kode pendamping memakai verifikasi akun teman. Tanpa kode, teman mengikuti tarif umum.</p>
+@for($i=1;$i<=4;$i++)<fieldset class="commerce-companion" data-live-friend="{{ $i }}" hidden><legend>Tiket teman {{ $i }}</legend><div class="ticket-fields"><label class="ticket-field"><span>NAMA LENGKAP</span><input name="friend" maxlength="100" autocomplete="off" placeholder="Nama teman perjalanan"></label><label class="ticket-field"><span>KODE PENDAMPING · OPSIONAL</span><input name="proof" maxlength="32" autocomplete="off" placeholder="Kode dari akun teman"></label></div></fieldset>@endfor
+<p class="commerce-small" data-live-no-friends>Belum ada tiket teman ditambahkan.</p></section>
+<section class="ticket-form-card"><div class="ticket-section-heading"><span class="ticket-section-icon">4</span><div><h2>Metode pembayaran</h2><p>Pilih cara membayar perjalananmu.</p></div></div><div class="commerce-methods">
+@if(config('midtrans.server_key'))<label><input type="radio" name="payment_method" value="midtrans" checked><span><x-icon name="shield" /><strong>Bayar online</strong><small>Lanjutkan melalui Midtrans</small></span></label>@endif
+<label><input type="radio" name="payment_method" value="cash" @checked(!config('midtrans.server_key'))><span><x-icon name="ticket" /><strong>Tunai saat naik</strong><small>Bayar langsung kepada supir</small></span></label></div><p data-order-status class="commerce-message" role="status" hidden></p></section>
+</form>
+<section class="ticket-form-card commerce-proof"><div><h2>Kode pendamping saya</h2><p>Bagikan hanya kepada pemesan tiketmu. Sekali pakai, berlaku 15 menit.</p></div><button class="service-button secondary" type="button" data-proof>Buat kode</button><output data-proof-result role="status"></output></section>
+</div><aside class="ticket-summary"><div class="ticket-summary-title"><div><h2>Ringkasan pesanan</h2><p>Detail rute & perkiraan biaya</p></div><x-icon name="ticket" /></div><div class="ticket-route-summary"><div><span class="ticket-stop-dot"></span><strong data-live-from>Pilih halte asal</strong></div><p data-live-route>Pilih jadwal dan armada</p><div><span class="ticket-stop-dot destination"></span><strong data-live-to>Pilih halte tujuan</strong></div><div class="ticket-date-line" data-live-date></div></div><dl class="ticket-costs"><div><dt>Jumlah penumpang</dt><dd data-live-quantity>1 orang</dd></div><div><dt>Metode</dt><dd data-live-method></dd></div></dl><div class="ticket-total"><div><strong>PERKIRAAN TOTAL</strong><span>Tarif final saat pesanan dibuat</span></div><strong data-live-estimate>—</strong></div><button class="service-button ticket-continue" type="submit" form="live-booking" data-live-submit disabled>Lanjutkan ke pembayaran →</button><p class="service-demo-note">Periksa rute dan jumlah penumpang sebelum melanjutkan. Pembayaran dilakukan setelah pesanan dibuat.</p></aside></div>
+<section class="ticket-form-card commerce-orders-section"><div class="service-section-heading"><div><p class="service-eyebrow">PERJALANANMU</p><h2>Tiket dan pembayaran</h2></div><button type="button" class="service-button secondary small" data-orders-refresh>Perbarui status</button></div><div data-orders aria-live="polite"><p>Memuat pesanan…</p></div></section>
 @endif
 </main>

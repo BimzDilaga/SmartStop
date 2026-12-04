@@ -1,4 +1,4 @@
-@extends('layouts.site')
+@extends('layouts.site', ['rootClass'=>'landing service-page commerce-page service-'.$page])
 @section('content')
 @if(!$demo)
 @include('partials.live-tickets')

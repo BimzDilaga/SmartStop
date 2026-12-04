@@ -31,7 +31,7 @@ Web dan API berbagi cookie HTTP-only `smartstop_session`. Guard Blade memeriksa 
 
 ## Kontrak tiket operasional
 
-Mode live menampilkan formulir dan riwayat di /tiket setelah penumpang login. Satu pesanan memuat satu hingga lima tiket. Pembayaran dilakukan tunai per tiket ketika naik.
+Mode live menampilkan formulir dan riwayat di /tiket setelah penumpang login. Satu pesanan memuat satu hingga lima tiket. Pembayaran dapat memakai tunai per tiket ketika naik atau Midtrans yang dikonfigurasi backend.
 
 | Metode dan URL | Input atau hasil |
 | --- | --- |
@@ -92,7 +92,7 @@ Audit menjalankan login admin melalui formulir HTTP bersesi/CSRF, pembacaan selu
 
 ## Pembayaran Midtrans
 
-Saat memesan, payment_method menerima cash atau midtrans. Pilihan lama tanpa field tetap memakai cash. Harga selalu berasal dari tarif dan verifikasi di server. Bayar online tersedia di halaman /tiket ketika MIDTRANS_SERVER_KEY sudah diisi. Setelah pesanan tersimpan, tombol bayar membuka halaman Snap Redirect. Client Key disiapkan untuk opsi Snap.js di masa depan. Snap Redirect menggunakan Server Key pada backend.
+Saat memesan, payment_method menerima cash atau midtrans. Pilihan lama tanpa field tetap memakai cash. Harga selalu berasal dari tarif dan verifikasi di server. Bayar online tersedia di halaman /tiket ketika MIDTRANS_SERVER_KEY sudah diisi. Setelah pesanan tersimpan, halaman /pembayaran menampilkan tombol untuk membuka Snap Redirect. Client Key disiapkan untuk opsi Snap.js di masa depan. Snap Redirect menggunakan Server Key pada backend.
 
 POST /api/penumpang/pesanan/{id}/bayar membuat satu checkout yang tersimpan untuk pesanan milik akun aktif. Permintaan berulang memakai checkout yang sama. POST /api/penumpang/pesanan/{id}/pembayaran/periksa membaca status langsung dari Midtrans. UI memeriksa status saat kembali dari halaman pembayaran dan menyediakan tombol pemeriksaan manual.
 
@@ -105,6 +105,18 @@ Pada dashboard Midtrans Sandbox, isi Payment Notification URL dengan alamat HTTP
 Jika permintaan pembuatan checkout terputus sehingga hasilnya belum pasti, pembayaran ditandai unknown dan duplikasi checkout dicegah. Periksa status dan tindak lanjuti melalui dashboard operator sebelum membuat pesanan pengganti. Refund finansial dilakukan operator di dashboard Midtrans.
 
 Referensi implementasi tersedia pada [panduan Snap](https://docs.midtrans.com/docs/snap-snap-integration-guide), [Access Keys](https://docs.midtrans.com/docs/access-keys), dan [Get Transaction Status](https://docs.midtrans.com/reference/get-transaction-status).
+
+## Halaman pemesanan, pembayaran dan struk
+
+Mode `SMARTSTOP_DATA_MODE=live` memakai tiga halaman Blade: `/tiket` untuk pemesanan Umum/Pelajar dan riwayat, `/pembayaran?order={id}` untuk metode dan status pembayaran, serta `/struk?order={id}` untuk kode per penumpang. Ketiganya memakai gaya `commerce.css`, komponen tahap yang sama, navbar mengikuti scroll, animasi masuk yang menghormati reduced motion, serta susunan satu kolom di HP. Mode demo tetap terpisah dari pesanan operasional.
+
+Rute, ID halte, jadwal, armada dan tarif mengikuti data backend. Daftar tujuan hanya menampilkan halte setelah asal pada arah rute tersebut. Query `arah`, `from`, `to`, `origin_id` dan `destination_id` tetap dapat mengisi pilihan perjalanan dari halaman layanan. Teman tanpa kode dikenai tarif umum; kode pendamping tetap memakai verifikasi akun teman melalui kontrak backend yang sudah ada. Ringkasan sebelum memesan merupakan perkiraan; setelah memesan, total dan rincian tiket selalu berasal dari respons API.
+
+Tidak ada perubahan pada API, autentikasi, skema database, konfigurasi Midtrans, callback atau `.env`. Halaman pembayaran/struk membaca daftar pesanan milik akun dari endpoint yang sama, lalu memilih ID pesanan yang diminta. Pengunjung diminta masuk; ID di luar daftar akun tidak menampilkan detail. Sesudah POST pemesanan, frontend membuka halaman pembayaran dengan ID yang diterima. Pemeriksaan kembali dari Midtrans lewat `/tiket?payment=return` tetap didukung. Daftar pesanan dan status halaman diperbarui setiap 15 detik selama tab aktif; pemeriksaan ke provider tetap memakai tombol/return flow yang tersedia.
+
+Tunai belum lunas sampai supir mengonfirmasi. Pembayaran grup menampilkan status sebagian dibayar bila baru beberapa tiket lunas. Status online pending, pemeriksaan, gagal, kedaluwarsa dan kebutuhan refund tidak diubah menjadi sukses oleh frontend. Struk menampilkan status perjalanan dan pembayaran tiap tiket, kode yang dapat disalin, serta tombol cetak/simpan PDF melalui dialog browser. Pemeriksaan supir tetap memakai kode manual; halaman ini tidak menambahkan pemindai QR.
+
+Validasi revisi: 53 tes Laravel (671 assertions), 18 tes frontend dan build Vite. Pemeriksaan browser memakai database SQLite khusus QA, bukan database tim, dengan lebar desktop 1440 px dan HP 390 px. Alur tunai empat penumpang berhasil membuat pesanan, membuka pembayaran dan struk, serta menyalin kode. Varian pelajar, status online tertunda/lunas/refund dan kegagalan pemeriksaan turut diperiksa. Tidak ada transaksi Midtrans sungguhan yang dilakukan pada pemeriksaan visual ini.
 
 ## Penghapusan permanen admin
 

@@ -1,102 +1,97 @@
 import { api, context, money, escapeHtml as e } from '../lib/http.js';
+import { paymentView } from '../domain/paymentView.js';
 
 export function initLiveTickets() {
-  const form = document.querySelector('[data-live-booking]');
-  if (!form) return;
-  const fields = form.elements;
-  const status = document.querySelector('[data-order-status]');
-  const panel = document.querySelector('[data-orders]');
-  let schedules = [];
-  let key = crypto.randomUUID();
-  const state = { reserved:'Dipesan', boarded:'Sudah naik', completed:'Sudah turun', expired:'Terlewat' };
-  const payment = { pending:'Menunggu pembayaran', paid:'Lunas', void:'Batal', expired:'Kedaluwarsa', failed:'Gagal', cancelled:'Dibatalkan', refunded:'Dikembalikan', review:'Menunggu pemeriksaan', initializing:'Sedang dibuat', unknown:'Perlu pemeriksaan status', created:'Belum dibayar' };
-  const options = (select, rows) => select.replaceChildren(...rows.map(([id, label]) => new Option(label, id)));
+  const form = document.querySelector('[data-live-booking]'); if (!form) return;
+  const fields = form.elements, status = document.querySelector('[data-order-status]'), panel = document.querySelector('[data-orders]'), submit = document.querySelector('[data-live-submit]');
+  let schedules = [], key = crypto.randomUUID(), count = 0, sending = false, historyBusy = false, snapshot = '';
+  const options = (select, rows, empty) => select.replaceChildren(...(rows.length ? rows.map(([id,label]) => new Option(label,id)) : [new Option(empty,'')]));
+  const set = (selector,value) => { const node = document.querySelector(selector); if (node) node.textContent = value; };
+  function message(text) { status.hidden = !text; status.textContent = text; }
   function stops() {
-    const schedule = schedules.find(row => row.id === fields.schedule_id.value);
-    const route = context.transit.directions.find(row => row.id === schedule?.route_id);
-    return route?.stopIds.map((id, i) => [id, route.stops[i]]) || [];
+    const schedule = schedules.find(row => String(row.id) === fields.schedule_id.value);
+    const route = context.transit.directions.find(row => String(row.id) === String(schedule?.route_id));
+    return route?.stopIds?.map((id,i) => [id,route.stops[i]]) || [];
+  }
+  function summary() {
+    set('[data-live-from]', fields.origin_id.selectedOptions[0]?.text || 'Pilih halte asal');
+    set('[data-live-to]', fields.destination_id.selectedOptions[0]?.text || 'Pilih halte tujuan');
+    set('[data-live-route]', fields.schedule_id.selectedOptions[0]?.text || 'Jadwal belum tersedia');
+    set('[data-live-date]', fields.service_date.value ? new Date(fields.service_date.value+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'}) : 'Pilih tanggal');
+    set('[data-live-quantity]', (count+1)+' orang');
+    set('[data-live-method]', fields.payment_method.value === 'midtrans' ? 'Online · Midtrans' : 'Tunai saat naik');
+    const codes = [...form.querySelectorAll('[name="proof"]')].some(input => input.value.trim());
+    const fares = context.transit.fares || {}, owner = fares[context.category], general = fares.umum;
+    set('[data-live-estimate]', codes ? 'Menunggu validasi kode' : owner == null || (count && general == null) ? 'Belum tersedia' : money(Number(owner)+count*Number(general || 0)));
+    submit.disabled = sending || !fields.schedule_id.value || !fields.origin_id.value || !fields.destination_id.value;
   }
   function destinations() {
-    const rows = stops();
-    options(fields.destination_id, rows.slice(rows.findIndex(([id]) => id === fields.origin_id.value) + 1));
+    const previous=fields.destination_id.value, rows=stops();
+    const available=rows.slice(rows.findIndex(([id])=>String(id)===fields.origin_id.value)+1);
+    options(fields.destination_id,available,'Tujuan belum tersedia');
+    if(available.length) fields.destination_id.value=String(available.find(([id])=>String(id)===previous)?.[0] ?? available.at(-1)[0]);
+    summary();
   }
   function origins() {
-    options(fields.origin_id, stops().slice(0, -1));
+    options(fields.origin_id,stops().slice(0,-1),'Halte belum tersedia');
+    const params = new URLSearchParams(location.search), from = params.get('from');
+    const match = stops().find(([id,name]) => name === from || String(id) === params.get('origin_id'));
+    if (match && stops().indexOf(match)<stops().length-1) fields.origin_id.value=String(match[0]);
     destinations();
+    const to = stops().find(([id,name]) => name === params.get('to') || String(id) === params.get('destination_id'));
+    if (to && [...fields.destination_id.options].some(option=>option.value===String(to[0]))) fields.destination_id.value=String(to[0]);
+    summary();
   }
   function departures() {
-    const date = new Date(fields.service_date.value + 'T12:00:00+07:00');
-    const day = Number.isFinite(+date) ? date.toLocaleDateString('id-ID', { weekday:'long', timeZone:'Asia/Jakarta' }) : '';
-    options(fields.schedule_id, schedules.filter(row => row.day === day).map(row =>
-      [row.id, row.departure_time + ' WIB · ' + row.route_name + ' · ' + row.vehicle_name]));
+    const date = new Date(fields.service_date.value+'T12:00:00+07:00'), day=Number.isFinite(+date)?date.toLocaleDateString('id-ID',{weekday:'long',timeZone:'Asia/Jakarta'}):'';
+    const rows=schedules.filter(row=>row.day===day);
+    options(fields.schedule_id,rows.map(row=>[row.id,row.departure_time+' WIB · '+row.route_name+' · '+row.vehicle_name]),'Tidak ada jadwal pada tanggal ini');
+    const requested = new URLSearchParams(location.search).get('arah'), desired=rows.find(row=>String(row.route_id)===requested); if(desired)fields.schedule_id.value=String(desired.id);
+    set('[data-schedule-note]',rows.length?'Halte mengikuti arah rute dan jadwal yang dipilih.':'Belum ada jadwal pada tanggal ini. Pilih tanggal lain atau tunggu pembaruan operator.');
     origins();
   }
-  function paymentActions(order) {
-    if (!order.tickets.some(t => t.payment_method === 'midtrans')) return '';
-    const p = order.payment;
-    if (p?.needs_refund) return '<p role="status">Pembayaran diterima setelah tiket terlewat. Hubungi operator untuk pengembalian dana.</p>';
-    if (p?.status === 'paid') return '<p>Lunas melalui Midtrans.</p>';
-    if (['expired','failed','cancelled','refunded'].includes(p?.status)) return '<p>Status pembayaran: ' + e(payment[p.status]) + '.</p>';
-    if (!order.tickets.every(t => t.status === 'reserved')) return '';
-    return '<button type="button" data-pay-order="' + e(order.id) + '">Bayar melalui Midtrans</button>' +
-      (p ? ' <button type="button" data-refresh-payment="' + e(order.id) + '">Periksa pembayaran</button>' : '');
+  function companions(next) {
+    count=Math.max(0,Math.min(4,next));
+    document.querySelectorAll('[data-live-friend]').forEach((row,index)=>{ row.hidden=index>=count; row.querySelector('[name="friend"]').required=index<count; if(index>=count)row.querySelectorAll('input').forEach(input=>input.value=''); });
+    set('[data-live-count]',count); document.querySelector('[data-live-minus]').disabled=count===0; document.querySelector('[data-live-plus]').disabled=count===4;
+    document.querySelector('[data-live-no-friends]').hidden=count>0; summary(); key=crypto.randomUUID();
   }
-  panel.addEventListener('click', async event => {
-    const button = event.target.closest('[data-pay-order],[data-refresh-payment]');
-    if (!button) return;
-    button.disabled = true;
+  document.querySelector('[data-live-plus]').addEventListener('click',()=>companions(count+1));
+  document.querySelector('[data-live-minus]').addEventListener('click',()=>companions(count-1));
+  fields.service_date.addEventListener('change',departures); fields.schedule_id.addEventListener('change',origins); fields.origin_id.addEventListener('change',destinations);
+  form.addEventListener('input',()=>{key=crypto.randomUUID();summary();}); form.addEventListener('change',summary);
+  async function orders(silent=false) {
+    if(historyBusy || sending)return;
+    historyBusy=true; const refresh=document.querySelector('[data-orders-refresh]');refresh.disabled=true;
     try {
-      const id = button.dataset.payOrder || button.dataset.refreshPayment;
-      const path = button.dataset.payOrder ? '/bayar' : '/pembayaran/periksa';
-      const result = await api('penumpang/pesanan/' + encodeURIComponent(id) + path, {method:'POST'});
-      if (button.dataset.payOrder && result.redirect_url && ['pending','initializing'].includes(result.status)) {
-        location.assign(result.redirect_url);
-        return;
-      }
-      status.textContent = result.status === 'paid' ? 'Pembayaran sudah lunas.' : 'Status pembayaran: ' + (payment[result.status] || result.status);
-      await orders();
-    } catch (err) { status.textContent = err.message; } finally { button.disabled = false; }
-  });
-  async function orders() {
-    const rows = await api('penumpang/pesanan');
-    panel.innerHTML = rows.map(order => '<article><h3>' + e(order.origin) + ' → ' + e(order.destination) +
-      '</h3><p>' + e(order.service_date) + ' · ' + e(order.schedule_id) + ' · ' + money(order.total) + '</p>' +
-      order.tickets.map(t => '<p><strong>' + e(t.name) + '</strong> · ' + e(t.category) + ' · ' + money(t.fare) +
-        ' · ' + e(state[t.status]) + ' · ' + e(t.payment_method === 'cash' && t.payment_status === 'pending' ? 'Bayar tunai saat naik' : payment[t.payment_status]) + '<br>Kode tiket <code>' + e(t.code) + '</code></p>').join('') +
-      paymentActions(order) + '</article>').join('') || 'Belum ada pesanan.';
+      const rows=await api('penumpang/pesanan'); if(!Array.isArray(rows))throw new Error('Daftar pesanan belum tersedia.');
+      const next=JSON.stringify(rows);if(next===snapshot)return;snapshot=next;
+      panel.innerHTML=rows.length?rows.map(order=>{const view=paymentView(order);return '<article class="commerce-order"><div class="commerce-order-top"><div><small>PESANAN #'+e(order.id)+'</small><h3>'+e(order.origin)+' → '+e(order.destination)+'</h3><p>'+e(order.service_date)+' · '+order.tickets.length+' penumpang</p></div><span class="commerce-badge '+view.tone+'">'+e(view.label)+'</span></div><div class="commerce-order-bottom"><strong>'+money(order.total)+'</strong><div class="live-order-actions"><a class="service-button secondary small" href="/pembayaran?order='+encodeURIComponent(order.id)+'">Pembayaran</a><a class="service-button small" href="/struk?order='+encodeURIComponent(order.id)+'">Lihat tiket →</a></div></div></article>';}).join(''):'<div class="commerce-empty"><h3>Perjalananmu dimulai di sini.</h3><p>Pesanan dan status pembayarannya akan muncul setelah kamu memesan tiket.</p></div>';
+    } catch(error){ if(!silent) {panel.textContent=error.message; snapshot='';} }
+    finally{historyBusy=false;refresh.disabled=false;}
   }
-  api('layanan/jadwal').then(rows => { schedules = rows; departures(); }).catch(err => status.textContent = err.message);
+  document.querySelector('[data-orders-refresh]').addEventListener('click',()=>orders());
+  form.addEventListener('submit',async event=>{
+    event.preventDefault(); if(sending || !form.reportValidity())return; sending=true;summary(); message('Menyimpan pesanan…');
+    try {
+      const values=new FormData(form), companions=values.getAll('friend').map((name,i)=>({name:name.trim(),code:values.getAll('proof')[i].trim() || null})).filter(friend=>friend.name || friend.code);
+      const created=await api('penumpang/pesanan',{method:'POST',body:{request_key:key,schedule_id:fields.schedule_id.value,service_date:fields.service_date.value,origin_id:fields.origin_id.value,destination_id:fields.destination_id.value,payment_method:fields.payment_method.value,companions}});
+      location.assign('/pembayaran?order='+encodeURIComponent(created.id));
+    }catch(error){message(error.message);sending=false;summary();}
+  });
+  document.querySelector('[data-proof]').addEventListener('click',async event=>{
+    const button=event.currentTarget;button.disabled=true;
+    try{set('[data-proof-result]',(await api('penumpang/kode-pendamping',{method:'POST'})).code);}catch(error){set('[data-proof-result]',error.message);}finally{button.disabled=false;}
+  });
+  api('layanan/jadwal').then(rows=>{schedules=rows;departures();}).catch(error=>{message(error.message);set('[data-schedule-note]','Jadwal belum dapat dimuat. Muat ulang halaman untuk mencoba kembali.');});
   async function loadOrders() {
-    if (new URLSearchParams(location.search).get('payment') === 'return') {
-      const rows = await api('penumpang/pesanan');
-      for (const order of rows.filter(o => o.payment && ['pending','review','initializing','unknown'].includes(o.payment.status)).slice(0, 5)) {
-        await api('penumpang/pesanan/' + order.id + '/pembayaran/periksa', {method:'POST'});
-      }
+    if(new URLSearchParams(location.search).get('payment')==='return'){
+      try{const rows=await api('penumpang/pesanan');for(const order of rows.filter(o=>o.payment && ['pending','review','initializing','unknown'].includes(o.payment.status)).slice(0,5)) await api('penumpang/pesanan/'+encodeURIComponent(order.id)+'/pembayaran/periksa',{method:'POST'});}
+      catch(error){message('Status pembayaran belum dapat diperiksa: '+error.message);}
     }
-    await orders();
+    orders();
   }
-  loadOrders().catch(err => panel.textContent = err.message);
-  fields.service_date.addEventListener('change', departures);
-  fields.schedule_id.addEventListener('change', origins);
-  fields.origin_id.addEventListener('change', destinations);
-  form.addEventListener('input', () => { key = crypto.randomUUID(); });
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = form.querySelector('button');
-    button.disabled = true;
-    try {
-      const values = new FormData(form);
-      const companions = values.getAll('friend').map((name, i) => ({ name:name.trim(), code:values.getAll('proof')[i].trim() || null })).filter(friend => friend.name || friend.code);
-      await api('penumpang/pesanan', { method:'POST', body:{ request_key:key, schedule_id:fields.schedule_id.value, service_date:fields.service_date.value,
-        origin_id:fields.origin_id.value, destination_id:fields.destination_id.value, payment_method:fields.payment_method.value, companions } });
-      key = crypto.randomUUID();
-      status.textContent = 'Tiket tersimpan. Selesaikan pembayaran sesuai metode yang dipilih.';
-      await orders();
-    } catch (err) { status.textContent = err.message; } finally { button.disabled = false; }
-  });
-  document.querySelector('[data-proof]').addEventListener('click', async () => {
-    const result = document.querySelector('[data-proof-result]');
-    try { result.textContent = (await api('penumpang/kode-pendamping', {method:'POST'})).code; }
-    catch (err) { result.textContent = err.message; }
-  });
+  loadOrders(); summary();
+  const timer=setInterval(()=>{if(!document.hidden)orders(true);},15000);
+  addEventListener('pagehide',()=>clearInterval(timer),{once:true});
 }

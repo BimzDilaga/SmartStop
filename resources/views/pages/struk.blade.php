@@ -1,2 +1,2 @@
-@extends('layouts.site')
-@section('content')@include('partials.checkout')@endsection
+@extends('layouts.site', ['rootClass'=>'landing service-page commerce-page service-'.$page])
+@section('content')@if(!$demo)@include('partials.live-checkout',['stage'=>'struk'])@else @include('partials.checkout') @endif @endsection
