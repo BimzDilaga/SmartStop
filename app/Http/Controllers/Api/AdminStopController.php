@@ -168,35 +168,7 @@ class AdminStopController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        return DB::transaction(function () use ($id) {
-            $stop = DB::table('halte')
-                ->where('id', $id)
-                ->where('active', true)
-                ->lockForUpdate()
-                ->first(['id']);
-
-            if (!$stop) {
-                return response()->json(['message' => 'Halte tidak ditemukan'], 404);
-            }
-
-            $routes = DB::table('rute_halte as rh')
-                ->join('rute as r', 'r.id', '=', 'rh.route_id')
-                ->where('rh.stop_id', $id)
-                ->where('r.active', true)
-                ->get(['r.id', 'r.name']);
-
-            if ($routes->isNotEmpty()) {
-                return response()->json([
-                    'message' => 'Halte masih digunakan oleh rute: '.$routes->pluck('name')->implode(', '),
-                ], 409);
-            }
-
-            DB::table('halte')->where('id', $id)->update([
-                'active' => false,
-                'updated_at' => now(),
-            ]);
-
-            return response()->json(['message' => 'Halte berhasil dinonaktifkan']);
-        });
+        app(\App\Services\AdminDeletion::class)->delete('halte', $id);
+        return response()->json(['message' => 'Halte berhasil dihapus permanen.']);
     }
 }

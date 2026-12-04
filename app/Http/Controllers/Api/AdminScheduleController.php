@@ -274,19 +274,7 @@ class AdminScheduleController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $affected = DB::transaction(function () use ($id) {
-            $row = DB::table('jadwal')->where('id', $id)->where('active', true);
-            if (! (clone $row)->lockForUpdate()->first()) {
-                return 0;
-            }
-            abort_if(TicketService::hasOpenTickets('j.id', $id), 409, 'Penugasan masih memiliki tiket aktif.');
-            return $row->update(['active' => false, 'updated_at' => now()]);
-        }, 3);
-
-        if ($affected === 0) {
-            return response()->json(['message' => 'Jadwal tidak ditemukan.'], 404);
-        }
-
-        return response()->json(['message' => 'Jadwal berhasil dinonaktifkan.']);
+        app(\App\Services\AdminDeletion::class)->delete('jadwal', $id);
+        return response()->json(['message' => 'Jadwal berhasil dihapus permanen.']);
     }
 }

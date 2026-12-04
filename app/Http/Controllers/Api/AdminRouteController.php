@@ -229,25 +229,7 @@ class AdminRouteController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        if (in_array(strtoupper($id), ['K1-P', 'K1-K'], true)) {
-            return response()->json([
-                'message' => 'Rute bawaan masih digunakan oleh jadwal demo.',
-            ], 409);
-        }
-
-        $affected = DB::transaction(function () use ($id) {
-            $row = DB::table('rute')->where('id', $id)->where('active', true);
-            if (! (clone $row)->lockForUpdate()->first()) {
-                return 0;
-            }
-            abort_if(TicketService::hasOpenTickets('j.route_id', $id), 409, 'Penugasan masih memiliki tiket aktif.');
-            return $row->update(['active' => false, 'updated_at' => now()]);
-        }, 3);
-
-        if ($affected === 0) {
-            return response()->json(['message' => 'Rute tidak ditemukan.'], 404);
-        }
-
-        return response()->json(['message' => 'Rute berhasil dinonaktifkan']);
+        app(\App\Services\AdminDeletion::class)->delete('rute', $id);
+        return response()->json(['message' => 'Rute berhasil dihapus permanen.']);
     }
 }

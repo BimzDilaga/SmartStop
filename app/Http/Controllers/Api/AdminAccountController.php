@@ -135,37 +135,7 @@ class AdminAccountController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $found = DB::transaction(function () use ($id) {
-            $exists = DB::table('users')
-                ->where('id', $id)
-                ->whereIn('role', ['penumpang', 'sopir'])
-                ->exists();
-
-            if (!$exists) {
-                return false;
-            }
-
-            DB::table('users')
-                ->where('id', $id)
-                ->whereIn('role', ['penumpang', 'sopir'])
-                ->update([
-                    'status' => 'nonaktif',
-                    'updated_at' => now(),
-                ]);
-
-            DB::table('auth_sessions')->where('user_id', $id)->delete();
-
-            return true;
-        });
-
-        if (!$found) {
-            return response()->json([
-                'message' => 'Akun tidak ditemukan',
-            ], 404);
-        }
-
-        return response()->json([
-            'message' => 'Akun berhasil dinonaktifkan',
-        ]);
+        app(\App\Services\AdminDeletion::class)->delete('users', $id);
+        return response()->json(['message' => 'Akun berhasil dihapus permanen.']);
     }
 }

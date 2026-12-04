@@ -142,25 +142,7 @@ class AdminVehicleController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $affected = DB::transaction(function () use ($id) {
-            $row = DB::table('kendaraan')->where('id', $id)->where('active', true)->where('status', '!=', 'Beroperasi');
-            if (! (clone $row)->lockForUpdate()->first()) {
-                return 0;
-            }
-            abort_if(TicketService::hasOpenTickets('j.vehicle_id', $id), 409, 'Armada masih memiliki tiket aktif.');
-            return $row->update(['active' => false, 'updated_at' => now()]);
-        }, 3);
-
-        if ($affected === 0) {
-            if (!$this->findVehicle($id)) {
-                return response()->json(['message' => 'Kendaraan tidak ditemukan.'], 404);
-            }
-
-            return response()->json([
-                'message' => 'Kendaraan sedang beroperasi dan tidak dapat dinonaktifkan.',
-            ], 409);
-        }
-
-        return response()->json(['message' => 'Kendaraan berhasil dinonaktifkan.']);
+        app(\App\Services\AdminDeletion::class)->delete('kendaraan', $id);
+        return response()->json(['message' => 'Kendaraan berhasil dihapus permanen.']);
     }
 }

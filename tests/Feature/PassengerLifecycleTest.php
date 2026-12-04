@@ -144,6 +144,7 @@ class PassengerLifecycleTest extends TestCase
         $this->postJson('/api/admin/informasi', $info)->assertCreated();
         $this->putJson('/api/admin/informasi/INFO-AUDIT', [...$info, 'status' => 'Dipublikasikan'])->assertOk();
         $this->deleteJson('/api/admin/informasi/INFO-AUDIT')->assertOk();
+        $this->assertDatabaseMissing('informasi', ['id' => 'INFO-AUDIT']);
         $driver = $this->postJson('/api/admin/akun', ['name' => 'Supir audit', 'email' => 'driver-audit@example.test', 'password' => 'DriverAudit123!', 'role' => 'sopir'])->assertCreated()->json('data.id');
         $this->putJson('/api/admin/akun/'.$driver, ['name' => 'Supir diperbarui', 'phone' => '081234567890'])->assertOk();
         $stop = ['id' => 'HLT-AUDIT001', 'name' => 'Halte audit', 'type' => 'Halte portabel', 'area' => 'Banyumas'];
@@ -155,11 +156,24 @@ class PassengerLifecycleTest extends TestCase
         $schedule = ['id' => 'JAD-AUDIT', 'route_id' => 'RUTE-AUDIT', 'vehicle_id' => 'BUS-AUDIT', 'driver_id' => $driver, 'departure_time' => '08:00', 'arrival_time' => '09:00', 'days' => ['Senin'], 'status' => 'Aktif'];
         $this->postJson('/api/admin/jadwal', $schedule)->assertCreated();
         $this->putJson('/api/admin/jadwal/JAD-AUDIT', [...$schedule, 'departure_time' => '08:10'])->assertOk();
+        $this->deleteJson('/api/admin/rute/RUTE-AUDIT')->assertConflict();
+        $this->deleteJson('/api/admin/halte/HLT-AUDIT001')->assertConflict();
+        $this->deleteJson('/api/admin/kendaraan/BUS-AUDIT')->assertConflict();
+        $this->deleteJson('/api/admin/akun/'.$driver)->assertConflict();
+        $this->assertDatabaseHas('rute', ['id' => 'RUTE-AUDIT', 'active' => true]);
         $this->deleteJson('/api/admin/jadwal/JAD-AUDIT')->assertOk();
+        $this->assertDatabaseMissing('jadwal', ['id' => 'JAD-AUDIT']);
         $this->deleteJson('/api/admin/rute/RUTE-AUDIT')->assertOk();
+        $this->assertDatabaseMissing('rute', ['id' => 'RUTE-AUDIT']);
         $this->deleteJson('/api/admin/halte/HLT-AUDIT001')->assertOk();
+        $this->assertDatabaseMissing('halte', ['id' => 'HLT-AUDIT001']);
         $this->deleteJson('/api/admin/kendaraan/BUS-AUDIT')->assertOk();
+        $this->assertDatabaseMissing('kendaraan', ['id' => 'BUS-AUDIT']);
         $this->deleteJson('/api/admin/akun/'.$driver)->assertOk();
+        $this->assertDatabaseMissing('users', ['id' => $driver]);
+        $this->assertDatabaseMissing('jadwal_hari', ['schedule_id' => 'JAD-AUDIT']);
+        $this->assertDatabaseMissing('rute_halte', ['route_id' => 'RUTE-AUDIT']);
+        $this->deleteJson('/api/admin/akun/'.$driver)->assertNotFound();
         $this->asUser($this->buyer);
         $this->getJson('/api/layanan/masukan')->assertJsonPath('data.0.response', 'Akan diperiksa');
         $message = DB::table('notifikasi')->insertGetId(['user_id' => $this->buyer->id, 'type' => 'test', 'title' => 'Pesan uji', 'message' => 'Isi pesan']);
@@ -238,6 +252,47 @@ class PassengerLifecycleTest extends TestCase
         $this->postJson($path)->assertOk()->assertJsonPath('data.status', 'unknown');
         $this->assertDatabaseCount('pembayaran', 1);
         $this->assertDatabaseHas('tiket', ['code' => $order['tickets'][0]['code'], 'payment_status' => 'pending', 'status' => 'reserved']);
+    }
+
+    public function test_account_hard_delete_removes_private_children_and_revokes_sessions(): void
+    {
+        DB::table('masukan')->insert(['user_id' => $this->buyer->id, 'category' => 'Saran', 'subject' => 'Uji hapus', 'message' => 'Isi laporan']);
+        DB::table('notifikasi')->insert(['user_id' => $this->buyer->id, 'type' => 'test', 'title' => 'Uji', 'message' => 'Isi']);
+        DB::table('email_otps')->insert(['user_id' => $this->buyer->id, 'purpose' => 'register', 'otp_hash' => str_repeat('0', 64), 'expires_at' => now()->addMinutes(5)]);
+        $this->postJson('/api/penumpang/kode-pendamping')->assertOk();
+        $this->postJson('/api/penumpang/verifikasi', ['category' => 'pelajar', 'institution' => 'Sekolah', 'student_number' => '123',
+            'document' => UploadedFile::fake()->createWithContent('kartu.pdf', "%PDF-1.4\nDokumen uji\n%%EOF")])->assertCreated();
+        $this->deleteJson('/api/admin/akun/'.$this->buyer->id)->assertForbidden();
+        $admin = $this->account('admin');
+        $this->asUser($admin);
+        $this->deleteJson('/api/admin/akun/'.$admin->id)->assertNotFound();
+        $this->deleteJson('/api/admin/akun/'.$this->buyer->id)->assertOk();
+        $this->assertDatabaseMissing('users', ['id' => $this->buyer->id]);
+        foreach (['auth_sessions','email_otps','kode_pendamping','masukan','notifikasi','verifikasi_pendidikan'] as $table) {
+            $this->assertDatabaseMissing($table, ['user_id' => $this->buyer->id]);
+        }
+    }
+
+    public function test_used_schedule_and_account_cannot_be_deleted_even_for_historical_tickets(): void
+    {
+        $order = $this->postJson('/api/penumpang/pesanan', $this->payload(1, 'HLT-TEST0002'))->assertOk()->json('data');
+        $this->asUser($this->account('admin'));
+        $this->deleteJson('/api/admin/jadwal/JAD-TEST')->assertConflict();
+        $this->deleteJson('/api/admin/akun/'.$this->buyer->id)->assertConflict();
+        $this->assertDatabaseHas('pesanan', ['id' => $order['id']]);
+        $this->assertDatabaseHas('users', ['id' => $this->buyer->id]);
+        $this->assertDatabaseHas('jadwal', ['id' => 'JAD-TEST']);
+    }
+
+    public function test_unexpected_foreign_key_prevents_partial_deletion(): void
+    {
+        $feedback = DB::table('masukan')->insertGetId(['user_id' => $this->buyer->id, 'category' => 'Saran', 'subject' => 'Uji rollback', 'message' => 'Isi laporan']);
+        DB::table('informasi')->insert(['id' => 'INFO-REFERENCE', 'title' => 'Referensi uji', 'category' => 'Pengumuman', 'content' => 'Isi', 'created_by' => $this->buyer->id]);
+        $this->asUser($this->account('admin'));
+        $this->deleteJson('/api/admin/akun/'.$this->buyer->id)->assertConflict();
+        $this->assertDatabaseHas('users', ['id' => $this->buyer->id]);
+        $this->assertDatabaseHas('masukan', ['id' => $feedback]);
+        $this->assertNotEmpty(DB::table('auth_sessions')->where('user_id', $this->buyer->id)->get());
     }
 
 }

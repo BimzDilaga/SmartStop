@@ -105,3 +105,11 @@ Pada dashboard Midtrans Sandbox, isi Payment Notification URL dengan alamat HTTP
 Jika permintaan pembuatan checkout terputus sehingga hasilnya belum pasti, pembayaran ditandai unknown dan duplikasi checkout dicegah. Periksa status dan tindak lanjuti melalui dashboard operator sebelum membuat pesanan pengganti. Refund finansial dilakukan operator di dashboard Midtrans.
 
 Referensi implementasi tersedia pada [panduan Snap](https://docs.midtrans.com/docs/snap-snap-integration-guide), [Access Keys](https://docs.midtrans.com/docs/access-keys), dan [Get Transaction Status](https://docs.midtrans.com/reference/get-transaction-status).
+
+## Penghapusan permanen admin
+
+DELETE pada /api/admin/akun/{id}, /halte/{id}, /rute/{id}, /kendaraan/{id}, /jadwal/{id}, dan /informasi/{id} menghapus baris database dalam transaksi. UI menampilkan Hapus dan meminta konfirmasi nama serta ID. Respons sukses diberikan setelah transaksi selesai. Permintaan ulang untuk ID yang sudah hilang menghasilkan 404.
+
+Penghapusan rute turut menghapus urutan haltenya. Penghapusan jadwal turut menghapus daftar hari. Penghapusan akun penumpang/supir turut menghapus dokumen pendidikan, masukan, notifikasi, kode pendamping, OTP dan sesi milik akun. Akun admin tidak dapat dihapus dari endpoint pengelolaan akun.
+
+Data yang masih dirujuk oleh jadwal, perjalanan, pesanan atau tiket menghasilkan 409 dengan alasan relasinya. Pemeriksaan turut mencakup data lama yang nonaktif. Seluruh perubahan dibatalkan jika foreign key menolak penghapusan. Operator perlu menyelesaikan relasi terlebih dahulu. Pemeriksaan data historis tiket berlaku terhadap tiket yang masih aktif maupun yang sudah selesai.

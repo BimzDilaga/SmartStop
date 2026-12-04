@@ -161,15 +161,7 @@ class AdminInformationController extends Controller
 
     public function destroy(string $id): JsonResponse
     {
-        $affected = DB::table('informasi')
-            ->where('id', $id)
-            ->where('active', true)
-            ->update(['active' => false, 'updated_at' => now()]);
-
-        if ($affected === 0) {
-            return response()->json(['message' => 'Informasi tidak ditemukan.'], 404);
-        }
-
-        return response()->json(['message' => 'Informasi berhasil dinonaktifkan.']);
+        app(\App\Services\AdminDeletion::class)->delete('informasi', $id);
+        return response()->json(['message' => 'Informasi berhasil dihapus permanen.']);
     }
 }
