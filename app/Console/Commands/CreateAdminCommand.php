@@ -31,8 +31,18 @@ class CreateAdminCommand extends Command
             return self::FAILURE;
         }
 
-        if (User::where('role', 'admin')->exists()) {
-            $this->info('Akun admin sudah tersedia.');
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->error('Alamat email admin tidak valid.');
+            return self::FAILURE;
+        }
+
+        $existing = User::where('email', $email)->first();
+        if ($existing && $existing->role !== 'admin') {
+            $this->error('Email sudah digunakan oleh akun lain.');
+            return self::FAILURE;
+        }
+        if ($existing) {
+            $this->info('Akun admin dengan email ini sudah tersedia.');
             return self::SUCCESS;
         }
 

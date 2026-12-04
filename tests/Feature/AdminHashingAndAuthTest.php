@@ -56,6 +56,17 @@ class AdminHashingAndAuthTest extends TestCase
             ->assertCookie('smartstop_session');
     }
 
+    public function test_creating_requested_admin_works_when_another_admin_exists(): void
+    {
+        User::create(['name' => 'Admin Demo', 'email' => 'demo@example.test', 'password_hash' => 'ExistingPassword123!',
+            'role' => 'admin', 'category' => 'umum', 'status' => 'aktif']);
+        config(['smartstop.admin.name' => 'Admin Tim', 'smartstop.admin.email' => 'tim@example.test', 'smartstop.admin.password' => 'TeamPassword123!']);
+        $this->artisan('smartstop:create-admin')->assertExitCode(0);
+        $this->postJson('/api/auth/admin/login', ['email' => 'tim@example.test', 'password' => 'TeamPassword123!'])->assertOk();
+        $this->artisan('smartstop:create-admin')->assertExitCode(0);
+        $this->assertDatabaseCount('users', 2);
+    }
+
     public function test_legacy_unhashed_admin_password_is_rejected_until_hashed_by_artisan(): void
     {
         $legacyPlain = 'LegacyPlain12345';
