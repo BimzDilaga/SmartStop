@@ -39,6 +39,17 @@ class BladePagesTest extends TestCase
         $this->get('/verifikasi-pendidikan')->assertRedirect('/masuk');
     }
 
+    public function test_report_page_prefills_station_but_keeps_unsupported_uploads_and_contact_links_inactive(): void
+    {
+        $this->get('/lapor?halte=Terminal%20Bulupitu&kategori=Antrean%20padat')
+            ->assertOk()->assertSee('PUSAT LAPOR &amp; ASPIRASI', false)
+            ->assertSee('value="Terminal Bulupitu"', false)
+            ->assertSee('Masuk untuk Kirim Laporan')
+            ->assertSee('Unggah foto segera tersedia')
+            ->assertSee('Segera tersedia')
+            ->assertDontSee('href="tel:', false)->assertDontSee('https://wa.me/');
+    }
+
     public function test_demo_admin_requires_an_explicit_local_flag(): void
     {
         $this->get('/demo/admin')->assertNotFound();

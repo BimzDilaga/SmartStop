@@ -61,6 +61,18 @@ class WebRoleIntegrationTest extends TestCase
         $this->get('/verifikasi-pendidikan')->assertForbidden();
     }
 
+    public function test_authenticated_report_submission_is_saved_and_visible_in_own_history(): void
+    {
+        $this->login('penumpang', 'login', '/');
+        $this->get('/lapor')->assertOk()->assertSee('Kirim Laporan Sekarang')->assertSee('Laporan &amp; tanggapan untukmu', false);
+        $this->postJson('/api/layanan/masukan', [
+            'category' => 'Keluhan', 'subject' => 'Fasilitas halte · Terminal Bulupitu',
+            'message' => "Lokasi: Terminal Bulupitu\nUrgensi: Standar\nPapan informasi rusak.",
+        ])->assertCreated()->assertJsonPath('message', 'Laporan terkirim.');
+        $this->getJson('/api/layanan/masukan')->assertOk()->assertJsonPath('data.0.subject', 'Fasilitas halte · Terminal Bulupitu');
+        $this->assertDatabaseCount('masukan', 1);
+    }
+
     public function test_live_mode_does_not_invent_demo_routes_fares_or_bus_positions(): void
     {
         config(['smartstop.data_mode' => 'live']);

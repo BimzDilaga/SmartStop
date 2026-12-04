@@ -49,12 +49,32 @@ Tarif pemesan dan teman dengan kode pendamping berasal dari verifikasi pendidika
 
 ## Menyiapkan lingkungan tim
 
-1. Dari root Laravel jalankan php scripts/setup-laravel.php, composer install, npm ci, dan npm run build.
-2. Siapkan MySQL, isi DB_* dalam .env lokal, tinjau php artisan migrate --pretend, kemudian jalankan php artisan migrate pada database tujuan. SMARTSTOP_DATA_MODE=live mengaktifkan alur operasional di Blade.
-3. Pada database uji kosong jalankan php artisan db:seed --class=TransitTestSeeder. Seeder lokal menyediakan tiga halte termasuk Jompo, satu rute, bus 30 kursi, tarif, penugasan supir uji dan jadwal harian. Password akun fixture diacak. Untuk uji manual gunakan akun supir milik tim yang ditetapkan admin pada jadwal. Gunakan data dan penugasan operator untuk produksi.
-4. Untuk email sungguhan atur OTP_MODE=email, MAIL_MAILER=smtp, MAIL_HOST, MAIL_PORT, MAIL_SCHEME, MAIL_USERNAME, MAIL_PASSWORD dan MAIL_FROM_ADDRESS menurut penyedia SMTP. Setelah mengubah konfigurasi lokal jalankan php artisan config:clear. Pengujian lokal menggunakan penerima SMTP di loopback dan memverifikasi kode yang diterima.
-5. Simpan APP_KEY secara privat dan pertahankan saat deploy. Dokumen baru dienkripsi memakai kunci aplikasi sebelum disimpan di database. Endpoint unduhan admin juga mendukung dokumen lama. Batasi akses ke backup database dan kunci.
-6. Admin mengisi daftar fasilitas, URL HTTPS foto, dan koordinat di modul halte. Tandai verifikasi setelah operator memeriksa data lapangan. Halaman infrastruktur membaca hasilnya dari /api/halte.
+1. Dari root Laravel jalankan `php scripts/setup-laravel.php`, `composer install`, `npm ci`, dan `npm run build`.
+2. Siapkan MySQL, isi `DB_*` dalam `.env` lokal, tinjau `php artisan migrate --pretend`, kemudian jalankan `php artisan migrate` pada database tujuan. `SMARTSTOP_DATA_MODE=live` mengaktifkan alur operasional di Blade.
+3. Pada database uji kosong jalankan `php artisan db:seed --class=TransitTestSeeder`. Seeder lokal menyediakan tiga halte termasuk Jompo, satu rute, bus 30 kursi, tarif, penugasan supir uji dan jadwal harian. Password akun fixture diacak. Untuk uji manual gunakan akun supir milik tim yang ditetapkan admin pada jadwal. Gunakan data dan penugasan operator untuk produksi.
+4. Untuk email sungguhan atur `OTP_MODE=email`, `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`, `MAIL_USERNAME`, `MAIL_PASSWORD` dan `MAIL_FROM_ADDRESS` menurut penyedia SMTP. Setelah mengubah konfigurasi lokal jalankan `php artisan config:clear`. Pengujian lokal menggunakan penerima SMTP di loopback dan memverifikasi kode yang diterima.
+5. Simpan `APP_KEY` secara privat dan pertahankan saat deploy. Dokumen baru dienkripsi memakai kunci aplikasi sebelum disimpan di database. Endpoint unduhan admin juga mendukung dokumen lama. Batasi akses ke backup database dan kunci.
+6. Admin mengisi daftar fasilitas, URL HTTPS foto, dan koordinat di modul halte. Tandai verifikasi setelah operator memeriksa data lapangan. Halaman infrastruktur membaca hasilnya dari `/api/halte`.
+
+## Lapor dan pekerjaan integrasi berikutnya
+
+Halaman `/lapor` memakai `resources/views/pages/lapor.blade.php`, `resources/css/components/report.css` dan `resources/js/modules/reports.js`. Tampilan mengikuti ekspor Lapor yang diberikan pengguna. Navbar tetap glassmorphism dan mengikuti scroll. Lokasi dari query `halte` serta kategori kebersihan/antrean dari `kategori` diteruskan dari Peta Halte.
+
+Pengiriman yang tersedia: **POST `/api/layanan/masukan`** dengan `{category, subject, message}`, sesi penumpang/supir dan CSRF. Topik UI dipetakan ke enum backend `Keluhan` atau `Lainnya`. Lokasi, waktu WIB, urgensi, kontak opsional dan rincian disimpan di `message`, bukan dibuang. Frontend membatasi judul 150 dan pesan di bawah 5.000 karakter. Konfirmasi hanya muncul setelah server menerima laporan; kegagalan mempertahankan isi form. GET endpoint yang sama memuat riwayat pribadi dan tanggapan. Admin diarahkan ke pengelolaan laporan; tamu diminta masuk sebelum mengirim. Kontak kosong tidak berarti anonim: backend masih menghubungkan laporan dengan akun.
+
+Nomor hotline/WhatsApp belum tersedia menurut pengguna, jadi kartu berstatus **Segera tersedia** tanpa tautan telepon atau WhatsApp contoh. Statistik memakai nilai contoh hanya di mode demo. Backend dapat memasok `transit.feedback.statistics` berisi string tampilan `completion`, `responseTime`, `resolvedThisWeek`, `serviceHours`, `connectivity`; mode live tanpa nilai menampilkan tanda kosong.
+
+Lampiran foto **belum diaktifkan**, karena endpoint saat ini tidak menyimpan berkas. Setelah backend mendukung multipart field `evidence`, validasi JPG/PNG/WebP maksimal 5 MB, penyimpanan privat dan akses operator berotorisasi, set `transit.feedback.attachmentsEnabled=true`. Frontend sudah memiliki pemilihan/drag-drop, pratinjau lokal, hapus foto dan pengiriman multipart. Object URL dibersihkan, foto tidak disimpan ke localStorage. Jangan menyalakan flag sebelum backend benar-benar menyimpan lampiran.
+
+Backend berikutnya: kolom terstruktur untuk topik/lokasi/waktu/urgensi/kontak, aturan penanganan urgensi, lampiran privat dan retensi, statistik agregat, nomor bantuan terverifikasi; endpoint anonim hanya bila kebijakan dan anti-spam sudah disepakati.
+
+## Peta halte dan kontrak tampilan
+
+`resources/views/pages/peta.blade.php` dan `resources/js/modules/station-map.js` memakai data Laravel yang sama. ID rute dinamis didukung. Papan kedatangan menyaring perjalanan yang melewati halte pilihan, mengeluarkan bus yang sudah lewat/selesai, dan mengurutkan ETA yang tersedia. Nilai `arrivalByStop[index] = {state: 'approaching', minutes: 7}` boleh ditambahkan ke snapshot; tanpa ETA server, mode live menulis **Estimasi belum tersedia**. `passengers: null` tetap berarti belum tersedia, bukan nol.
+
+Peta area memakai embed OpenStreetMap wilayah Purwokerto. Skema koridor terpisah menggambarkan urutan halte dan posisi laporan supir; bukan koordinat GPS. Tautan Google Maps mencari nama halte. Geolokasi pengguna tidak diminta. Data udara/suhu hanya contoh pada mode demo; mode live tidak memakai angka contoh. Backend dapat memasok fasilitas dan koordinat terverifikasi pada iterasi selanjutnya.
+
+Pilihan tujuan hanya memuat halte sesudah asal pada arah yang sesuai. Di terminal akhir, frontend mencari arah keberangkatan balik yang valid. Link `/tiket?from=...&to=...&arah=...` meneruskan pilihan; `bus` hanya dicantumkan jika bus masih bisa mencapai asal dan searah pemesanan.
 
 ## Uji penerimaan
 
