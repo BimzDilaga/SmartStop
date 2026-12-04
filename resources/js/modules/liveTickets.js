@@ -9,8 +9,7 @@ export function initLiveTickets() {
   const set = (selector,value) => { const node = document.querySelector(selector); if (node) node.textContent = value; };
   function message(text) { status.hidden = !text; status.textContent = text; }
   function stops() {
-    const schedule = schedules.find(row => String(row.id) === fields.schedule_id.value);
-    const route = context.transit.directions.find(row => String(row.id) === String(schedule?.route_id));
+    const route = context.transit.directions.find(row => String(row.id) === fields.route_id.value);
     return route?.stopIds?.map((id,i) => [id,route.stops[i]]) || [];
   }
   function summary() {
@@ -44,12 +43,25 @@ export function initLiveTickets() {
   }
   function departures() {
     const date = new Date(fields.service_date.value+'T12:00:00+07:00'), day=Number.isFinite(+date)?date.toLocaleDateString('id-ID',{weekday:'long',timeZone:'Asia/Jakarta'}):'';
-    const rows=schedules.filter(row=>row.day===day);
+    const routeSchedules=schedules.filter(row=>String(row.route_id)===fields.route_id.value);
+    const rows=routeSchedules.filter(row=>row.day===day);
     options(fields.schedule_id,rows.map(row=>[row.id,row.departure_time+' WIB · '+row.route_name+' · '+row.vehicle_name]),'Tidak ada jadwal pada tanggal ini');
     const requested = new URLSearchParams(location.search).get('arah'), desired=rows.find(row=>String(row.route_id)===requested); if(desired)fields.schedule_id.value=String(desired.id);
-    set('[data-schedule-note]',rows.length?'Halte mengikuti arah rute dan jadwal yang dipilih.':'Belum ada jadwal pada tanggal ini. Pilih tanggal lain atau tunggu pembaruan operator.');
+    const days=[...new Set(routeSchedules.map(row=>row.day))];
+    set('[data-schedule-note]',rows.length?'Halte mengikuti arah rute yang dipilih.':days.length?'Tidak ada keberangkatan pada tanggal ini. Hari layanan rute ini: '+days.join(', ')+'.':'Rute ini belum memiliki jadwal aktif. Jadwal perlu dilengkapi oleh admin.');
     origins();
   }
+  const directions=context.transit.directions || [], params=new URLSearchParams(location.search);
+  options(fields.route_id,directions.map(route=>[route.id,route.title]),'Rute belum tersedia');
+  const requested=directions.find(route=>String(route.id)===params.get('arah'));
+  const matching=directions.find(route=>{
+    const from=route.stops.findIndex((name,index)=>name===params.get('from') || String(route.stopIds?.[index])===params.get('origin_id'));
+    const to=route.stops.findIndex((name,index)=>name===params.get('to') || String(route.stopIds?.[index])===params.get('destination_id'));
+    return from>=0 && to>from;
+  });
+  if(requested || matching)fields.route_id.value=String((requested || matching).id);
+  origins();
+  fields.route_id.addEventListener('change',departures);
   function companions(next) {
     count=Math.max(0,Math.min(4,next));
     document.querySelectorAll('[data-live-friend]').forEach((row,index)=>{ row.hidden=index>=count; row.querySelector('[name="friend"]').required=index<count; if(index>=count)row.querySelectorAll('input').forEach(input=>input.value=''); });
