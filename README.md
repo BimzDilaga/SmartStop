@@ -44,7 +44,7 @@ Untuk pratinjau admin tanpa akun, set `SMARTSTOP_DEMO_ADMIN=true` pada `.env` lo
 
 Tim backend mengisi `DB_*` masing-masing lalu meninjau dan menjalankan `php artisan migrate` serta `php artisan smartstop:create-admin` pada database miliknya. Set `SMARTSTOP_DATA_MODE=live` untuk membaca halte/rute aktif, tarif, dan perjalanan supir dari MySQL. Data kosong/gagal tidak diganti bus contoh. Atur `OTP_MODE` dan `MAIL_*` untuk email tim. Registrasi mengikuti backend sekarang: umum → verifikasi email → ajukan pendidikan → diperiksa admin.
 
-Di mode live, penumpang memesan tiket untuk jadwal dan tanggal tertentu. Supir mencatat pembayaran tunai ketika mengonfirmasi naik. Laporan tiba menyelesaikan tiket sesuai tujuan dan memperbarui okupansi. Lihat [panduan integrasi](docs/FRONTEND_API.md).
+Di mode live, penumpang memesan tiket untuk jadwal dan tanggal tertentu. Pembayaran online menggunakan Midtrans Snap Redirect, dengan status diperiksa lewat notifikasi atau API status. Supir mencatat pembayaran tunai ketika mengonfirmasi naik pada tiket cash. Tiket online hanya bisa naik setelah terverifikasi lunas. Laporan tiba menyelesaikan tiket sesuai tujuan dan memperbarui okupansi. Lihat [panduan integrasi](docs/FRONTEND_API.md).
 
 ## Struktur dan pemeriksaan
 

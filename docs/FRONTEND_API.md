@@ -89,3 +89,19 @@ Lingkungan lokal memakai db_smartstop_recovery pada MySQL/MariaDB XAMPP port 330
 Pendaftaran pelajar menerima multipart document, institution dan student_number. Kolom users.registration_category menyimpan pilihan jenis pendaftaran. users.category menyimpan kategori tarif yang sudah disetujui admin. Setelah OTP, pelajar bisa login pada pilihan Pelajar sambil menunggu persetujuan kartu. Persetujuan mengaktifkan tarif pendidikan, penolakan/pencabutan tetap memakai tarif umum. Semua kartu baru disimpan terenkripsi di verifikasi_pendidikan. Login mendukung hash bcrypt Node lama dengan awalan 2a/2b dan memperbaruinya saat berhasil masuk.
 
 Audit menjalankan login admin melalui formulir HTTP bersesi/CSRF, pembacaan seluruh modul admin, tes mutasi CRUD, tanggapan masukan, kotak masuk, OTP umum/pelajar, reset sandi, unggah gambar asli dan penolakan gambar palsu, verifikasi admin, alur tiket dan persaingan kursi terakhir. Pemeriksaan browser mencakup pergantian formulir umum/pelajar dan halaman login. Pengiriman ke email eksternal masih memerlukan SMTP tim. ETA memerlukan sumber prediksi operator. Koordinat/foto/fasilitas memerlukan pemeriksaan data lapangan. Pembayaran operasional memakai tunai yang dikonfirmasi supir.
+
+## Pembayaran Midtrans
+
+Saat memesan, payment_method menerima cash atau midtrans. Pilihan lama tanpa field tetap memakai cash. Harga selalu berasal dari tarif dan verifikasi di server. Bayar online tersedia di halaman /tiket ketika MIDTRANS_SERVER_KEY sudah diisi. Setelah pesanan tersimpan, tombol bayar membuka halaman Snap Redirect. Client Key disiapkan untuk opsi Snap.js di masa depan. Snap Redirect menggunakan Server Key pada backend.
+
+POST /api/penumpang/pesanan/{id}/bayar membuat satu checkout yang tersimpan untuk pesanan milik akun aktif. Permintaan berulang memakai checkout yang sama. POST /api/penumpang/pesanan/{id}/pembayaran/periksa membaca status langsung dari Midtrans. UI memeriksa status saat kembali dari halaman pembayaran dan menyediakan tombol pemeriksaan manual.
+
+POST /api/midtrans/notification menerima callback tanpa sesi penumpang. Backend memeriksa SHA512(order_id + status_code + gross_amount + MIDTRANS_SIGNATURE_SECRET_KEY), kemudian membaca kembali status dari API Midtrans. Nominal dan ID order harus cocok. Notifikasi berulang tidak menambah tiket, tidak menambah okupansi, dan tidak mengembalikan pembayaran lunas menjadi pending. Status capture dengan fraud_status selain accept menunggu pemeriksaan. Kegagalan/kedaluwarsa membatalkan tiket yang masih reserved. Pembayaran yang datang setelah tiket terlewat tetap dicatat lunas dan needs_refund ditandai untuk tindak lanjut operator.
+
+Untuk boarding online, supir mengirim confirm_boarding=true. Server mensyaratkan payment_status=paid. confirm_cash tetap dipakai untuk tiket tunai. Laporan tiba mempertahankan catatan pembayaran tiket yang sudah lunas.
+
+Pada dashboard Midtrans Sandbox, isi Payment Notification URL dengan alamat HTTPS publik aplikasi diikuti /api/midtrans/notification. Alamat 127.0.0.1 hanya dapat dipakai di laptop. Selama URL publik belum tersedia, tombol Periksa pembayaran dan pemeriksaan saat kembali dari Midtrans dapat digunakan.
+
+Jika permintaan pembuatan checkout terputus sehingga hasilnya belum pasti, pembayaran ditandai unknown dan duplikasi checkout dicegah. Periksa status dan tindak lanjuti melalui dashboard operator sebelum membuat pesanan pengganti. Refund finansial dilakukan operator di dashboard Midtrans.
+
+Referensi implementasi tersedia pada [panduan Snap](https://docs.midtrans.com/docs/snap-snap-integration-guide), [Access Keys](https://docs.midtrans.com/docs/access-keys), dan [Get Transaction Status](https://docs.midtrans.com/reference/get-transaction-status).

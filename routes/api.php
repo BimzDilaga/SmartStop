@@ -26,6 +26,8 @@ Route::get('/halte', [PublicController::class, 'halte']);
 Route::get('/tarif', [PublicController::class, 'tarif']);
 Route::get('/rute/cari', [PublicController::class, 'cariRute']);
 
+Route::post('/midtrans/notification', [\App\Http\Controllers\Api\PaymentController::class, 'notification'])->middleware('throttle:120,1');
+
 // Authentication API (rate-limited 30/15m + origin-verified)
 Route::prefix('auth')
     ->middleware(['throttle:smartstop-auth', 'smartstop.origin'])
@@ -112,6 +114,8 @@ Route::prefix('penumpang')
         Route::put('/inbox/{id}/dibaca', [InboxController::class, 'markRead']);
 
         Route::post('/kode-pendamping', [\App\Http\Controllers\Api\TicketController::class, 'companionCode']);
+        Route::post('/pesanan/{id}/bayar', [\App\Http\Controllers\Api\PaymentController::class, 'checkout'])->whereNumber('id');
+        Route::post('/pesanan/{id}/pembayaran/periksa', [\App\Http\Controllers\Api\PaymentController::class, 'refresh'])->whereNumber('id');
         Route::get('/pesanan', [\App\Http\Controllers\Api\TicketController::class, 'index']);
         Route::post('/pesanan', [\App\Http\Controllers\Api\TicketController::class, 'store']);
         Route::get('/bus', [PassengerBusController::class, 'index']);

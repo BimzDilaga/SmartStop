@@ -69,7 +69,7 @@ class PassengerLifecycleTest extends TestCase
             array_push($codes, ...array_column($order['tickets'], 'code'));
         }
         $this->postJson('/api/penumpang/pesanan', $this->payload(5, 'HLT-TEST0003'))->assertConflict();
-        $this->get('/tiket')->assertOk()->assertSee('Pesan tiket tunai');
+        $this->get('/tiket')->assertOk()->assertSee('Pesan tiket');
         $this->asUser($this->driver);
         $tripId = $this->postJson('/api/sopir/perjalanan/mulai', ['schedule_id' => 'JAD-TEST'])->assertCreated()->assertJsonPath('data.passengers', 0)->json('data.id');
         $url = '/api/sopir/perjalanan/'.$tripId;
@@ -167,6 +167,77 @@ class PassengerLifecycleTest extends TestCase
         $this->putJson('/api/penumpang/inbox/'.$message.'/dibaca')->assertOk();
         $this->putJson('/api/penumpang/inbox/dibaca-semua')->assertOk();
         $this->assertDatabaseHas('notifikasi', ['id' => $message, 'is_read' => true]);
+    }
+
+    public function test_midtrans_checkout_webhook_verification_and_paid_boarding_are_idempotent(): void
+    {
+        config(['midtrans.server_key' => 'sandbox-test', 'midtrans.signature_secret_key' => 'test-signature', 'midtrans.is_production' => false]);
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        \Illuminate\Support\Facades\Http::fake(['*/snap/v1/transactions' => \Illuminate\Support\Facades\Http::response(['token' => 'test-token', 'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/test-token'])]);
+        $order = $this->postJson('/api/penumpang/pesanan', [...$this->payload(1, 'HLT-TEST0002'), 'payment_method' => 'midtrans'])->assertOk()->json('data');
+        $path = '/api/penumpang/pesanan/'.$order['id'];
+        $this->postJson($path.'/bayar')->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->postJson($path.'/bayar')->assertOk();
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        $stored = DB::table('pembayaran')->where('order_id', $order['id'])->first();
+        $this->asUser($this->driver);
+        $trip = $this->postJson('/api/sopir/perjalanan/mulai', ['schedule_id' => 'JAD-TEST'])->assertCreated()->json('data.id');
+        $scan = '/api/sopir/perjalanan/'.$trip.'/tiket';
+        $this->postJson($scan, ['code' => $order['tickets'][0]['code'], 'confirm_cash' => true])->assertConflict();
+        $this->getJson('/status-armada')->assertJsonPath('fleet.0.passengers', 0);
+        $result = ['order_id' => $stored->provider_order_id, 'gross_amount' => '4000.00', 'transaction_status' => 'settlement', 'transaction_id' => 'test-transaction', 'payment_type' => 'bank_transfer'];
+        \Illuminate\Support\Facades\Http::fake(['*/status' => \Illuminate\Support\Facades\Http::response($result)]);
+        $notice = ['order_id' => $stored->provider_order_id, 'status_code' => '200', 'gross_amount' => '4000.00'];
+        $this->postJson('/api/midtrans/notification', [...$notice, 'signature_key' => str_repeat('0', 128)])->assertForbidden();
+        $signature = hash('sha512', $notice['order_id'].'2004000.00test-signature');
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson('/api/midtrans/notification', [...$notice, 'signature_key' => $signature])->assertOk();
+        }
+        $this->assertDatabaseHas('tiket', ['code' => $order['tickets'][0]['code'], 'payment_status' => 'paid', 'status' => 'reserved']);
+        $this->getJson('/status-armada')->assertJsonPath('fleet.0.passengers', 0);
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson($scan, ['code' => $order['tickets'][0]['code'], 'confirm_boarding' => true])->assertOk();
+        }
+        $this->getJson('/status-armada')->assertJsonPath('fleet.0.passengers', 1);
+        \Illuminate\Support\Facades\Http::fake(['*/status' => \Illuminate\Support\Facades\Http::response([...$result, 'transaction_status' => 'pending'])]);
+        $this->asUser($this->buyer);
+        $this->postJson($path.'/pembayaran/periksa')->assertOk()->assertJsonPath('data.status', 'paid');
+        $this->asUser($this->account('penumpang'));
+        $this->postJson($path.'/bayar')->assertNotFound();
+        $this->postJson($path.'/pembayaran/periksa')->assertNotFound();
+    }
+
+    public function test_midtrans_terminal_states_amount_mismatch_and_late_settlement(): void
+    {
+        config(['midtrans.server_key' => 'sandbox-test', 'midtrans.is_production' => false]);
+        foreach (['pending' => 'pending', 'deny' => 'failed', 'cancel' => 'cancelled', 'expire' => 'expired', 'capture' => 'review'] as $provider => $local) {
+            $order = $this->postJson('/api/penumpang/pesanan', [...$this->payload(1, 'HLT-TEST0002'), 'payment_method' => 'midtrans'])->assertOk()->json('data');
+            $id = DB::table('pembayaran')->insertGetId(['order_id' => $order['id'], 'provider_order_id' => 'TEST-'.Str::uuid(), 'amount' => 4000, 'status' => 'pending']);
+            $payment = DB::table('pembayaran')->where('id', $id)->first();
+            $result = ['order_id' => $payment->provider_order_id, 'gross_amount' => '4000.00', 'transaction_status' => $provider];
+            app(\App\Services\MidtransPayments::class)->apply($id, $result);
+            $this->assertDatabaseHas('pembayaran', ['id' => $id, 'status' => $local]);
+            if (in_array($local, ['failed','cancelled','expired'])) {
+                $this->assertDatabaseHas('tiket', ['code' => $order['tickets'][0]['code'], 'status' => 'expired']);
+                app(\App\Services\MidtransPayments::class)->apply($id, [...$result, 'transaction_status' => 'settlement']);
+                $this->assertDatabaseHas('pembayaran', ['id' => $id, 'status' => 'paid', 'needs_refund' => true]);
+                $this->assertDatabaseHas('tiket', ['code' => $order['tickets'][0]['code'], 'status' => 'expired']);
+            }
+        }
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        app(\App\Services\MidtransPayments::class)->apply($id, [...$result, 'gross_amount' => '1.00']);
+    }
+
+    public function test_midtrans_network_failure_does_not_create_duplicate_checkout(): void
+    {
+        config(['midtrans.server_key' => 'sandbox-test']);
+        \Illuminate\Support\Facades\Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('test disconnect'));
+        $order = $this->postJson('/api/penumpang/pesanan', [...$this->payload(1, 'HLT-TEST0002'), 'payment_method' => 'midtrans'])->assertOk()->json('data');
+        $path = '/api/penumpang/pesanan/'.$order['id'].'/bayar';
+        $this->postJson($path)->assertStatus(503);
+        $this->postJson($path)->assertOk()->assertJsonPath('data.status', 'unknown');
+        $this->assertDatabaseCount('pembayaran', 1);
+        $this->assertDatabaseHas('tiket', ['code' => $order['tickets'][0]['code'], 'payment_status' => 'pending', 'status' => 'reserved']);
     }
 
 }

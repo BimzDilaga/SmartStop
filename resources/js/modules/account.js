@@ -41,9 +41,9 @@ export function initAccount() {
       const trip = scan.dataset.confirmTicket || scan.dataset.checkTicket;
       const code = confirm ? scan.dataset.code : document.querySelector('[data-board-code]').value.trim();
       try {
-        const t = await api('sopir/perjalanan/' + encodeURIComponent(trip) + '/tiket', {method:'POST',body:{code, confirm_cash:confirm}});
+        const t = await api('sopir/perjalanan/' + encodeURIComponent(trip) + '/tiket', {method:'POST',body:{code, confirm_cash:confirm && scan.dataset.method !== 'midtrans', confirm_boarding:confirm}});
         if (t.status === 'boarded') { toast('Tiket sudah naik dan lunas.'); await drivers(); }
-        else panel.innerHTML = '<p>' + e(t.name) + ' · Rp' + e(t.fare) + '</p><button type="button" data-confirm-ticket="' + e(trip) + '" data-code="' + e(code) + '">Tunai diterima, konfirmasi naik</button>';
+        else panel.innerHTML = '<p>' + e(t.name) + ' · Rp' + e(t.fare) + '</p><button type="button" data-confirm-ticket="' + e(trip) + '" data-code="' + e(code) + '" data-method="' + e(t.payment_method) + '" ' + (t.payment_method === 'midtrans' && t.payment_status !== 'paid' ? 'disabled' : '') + '>' + (t.payment_method === 'midtrans' ? (t.payment_status === 'paid' ? 'Lunas online, konfirmasi naik' : 'Menunggu pembayaran online') : 'Tunai diterima, konfirmasi naik') + '</button>';
       } catch (err) { panel.textContent = err.message; } finally { scan.disabled = false; }
       return;
     }

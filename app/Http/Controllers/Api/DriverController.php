@@ -348,17 +348,23 @@ class DriverController extends Controller
 
     public function ticket(Request $request, string $id): JsonResponse
     {
-        $data = $request->validate(['code' => 'required|uuid', 'confirm_cash' => 'required|boolean']);
+        $data = $request->validate(['code' => 'required|uuid', 'confirm_cash' => 'sometimes|boolean', 'confirm_boarding' => 'sometimes|boolean']);
         $user = $request->attributes->get('smartstop_user');
         $result = DB::transaction(function () use ($id, $user, $data) {
             $trip = $this->lockTrip($id, $user->id);
             $ticket = DB::table('tiket as t')->join('pesanan as o', 'o.id', '=', 't.order_id')
                 ->where('o.trip_id', $trip->id)->where('t.code', $data['code'])->lockForUpdate()
-                ->first(['t.code', 't.name', 't.status', 't.payment_status', 't.fare', 'o.origin_id']);
+                ->first(['t.code', 't.name', 't.status', 't.payment_status', 't.payment_method', 't.fare', 'o.origin_id']);
             abort_unless($ticket, 404, 'Tiket tidak ditemukan pada perjalanan ini.');
             if ($ticket->status !== 'boarded') {
                 abort_unless($ticket->status === 'reserved' && $ticket->origin_id === $trip->last_stop_id, 409, 'Status atau halte asal tiket tidak sesuai.');
-                if ($data['confirm_cash']) {
+                $confirm = ($data['confirm_boarding'] ?? false) || ($data['confirm_cash'] ?? false);
+                if ($confirm) {
+                    if ($ticket->payment_method === 'midtrans') {
+                        abort_unless($ticket->payment_status === 'paid', 409, 'Pembayaran online belum terverifikasi lunas.');
+                    } else {
+                        abort_unless($data['confirm_cash'] ?? false, 422, 'Konfirmasi penerimaan tunai diperlukan.');
+                    }
                     $capacity = DB::table('kendaraan')->where('id', $trip->vehicle_id)->lockForUpdate()->value('capacity');
                     abort_if($this->findTrip($trip->id)->passengers >= $capacity, 409, 'Bus sudah penuh.');
                     DB::table('tiket')->where('code', $ticket->code)->update(['status' => 'boarded', 'payment_status' => 'paid', 'boarded_at' => now()]);

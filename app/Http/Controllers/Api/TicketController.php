@@ -23,6 +23,7 @@ class TicketController extends Controller
     public function store(Request $request, TicketService $service)
     {
         $data = $request->validate([
+            'payment_method' => 'sometimes|in:cash,midtrans',
             'request_key' => 'required|uuid', 'schedule_id' => 'required|string|max:24', 'service_date' => 'required|date_format:Y-m-d',
             'origin_id' => 'required|string|max:24', 'destination_id' => 'required|string|max:24',
             'companions' => 'sometimes|array|list|max:4', 'companions.*' => 'array:name,code',
@@ -39,7 +40,9 @@ class TicketController extends Controller
             ->where('o.user_id', $userId)->when($id, fn ($q) => $q->where('o.id', $id))->orderByDesc('o.id')->limit(100)
             ->get(['o.id', 'o.schedule_id', 'o.trip_id', 'o.service_date', 'o.origin_id', 'o.destination_id', 'o.total', 'a.name as origin', 'b.name as destination']);
         $tickets = DB::table('tiket')->whereIn('order_id', $orders->pluck('id'))->get()->groupBy('order_id');
+        $payments = DB::table('pembayaran')->whereIn('order_id', $orders->pluck('id'))->get()->keyBy('order_id');
         foreach ($orders as $order) {
+            $order->payment = $payments->has($order->id) ? \App\Services\MidtransPayments::publicData($payments[$order->id]) : null;
             $order->tickets = $tickets->get($order->id, collect())->values();
         }
         return response()->json(['data' => $id ? $orders->first() : $orders])->header('Cache-Control', 'private, no-store');

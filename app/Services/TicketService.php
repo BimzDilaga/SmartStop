@@ -25,7 +25,8 @@ class TicketService
 
     public function reserve(int $userId, array $data): int
     {
-        $fingerprint = hash('sha256', json_encode([$data['schedule_id'], $data['service_date'], $data['origin_id'], $data['destination_id'], $data['companions'] ?? []], JSON_THROW_ON_ERROR));
+        abort_if(($data['payment_method'] ?? 'cash') === 'midtrans' && ! config('midtrans.server_key'), 503, 'Pembayaran online belum diaktifkan.');
+        $fingerprint = hash('sha256', json_encode([$data['schedule_id'], $data['service_date'], $data['origin_id'], $data['destination_id'], $data['companions'] ?? [], $data['payment_method'] ?? 'cash'], JSON_THROW_ON_ERROR));
         return DB::transaction(function () use ($userId, $data, $fingerprint) {
             $owner = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
             abort_unless($owner && $owner->role === 'penumpang' && $owner->status === 'aktif', 403);
@@ -89,7 +90,7 @@ class TicketService
                 'request_key' => $data['request_key'], 'request_hash' => $fingerprint, 'total' => array_sum(array_column($tickets, 'fare')),
             ]);
             foreach ($tickets as $ticket) {
-                DB::table('tiket')->insert([...$ticket, 'order_id' => $id]);
+                DB::table('tiket')->insert([...$ticket, 'order_id' => $id, 'payment_method' => $data['payment_method'] ?? 'cash']);
             }
             return $id;
         }, 5);
@@ -103,6 +104,7 @@ class TicketService
         DB::table('tiket')->where('status', 'boarded')->whereIn('order_id', (clone $orders)->whereIn('destination_id', $reached))
             ->update(['status' => 'completed', 'completed_at' => now()]);
         DB::table('tiket')->where('status', 'reserved')->whereIn('order_id', $orders->whereIn('origin_id', $passed))
-            ->update(['status' => 'expired', 'payment_status' => 'void']);
+            ->update(['status' => 'expired']);
+        DB::table('tiket')->where('status', 'expired')->where('payment_status', 'pending')->whereIn('order_id', DB::table('pesanan')->select('id')->where('trip_id', $trip->id))->update(['payment_status' => 'void']);
     }
 }
