@@ -25,6 +25,7 @@ export function initSite() {
   menu?.addEventListener('click',()=>{const expanded=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(expanded));nav.classList.toggle('is-open',expanded);});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){menu?.setAttribute('aria-expanded','false');nav?.classList.remove('is-open');}});
   document.querySelectorAll('dialog').forEach(dialog=>{
+    dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeDialog(dialog);}});
     dialog.addEventListener('close',()=>{document.body.classList.remove('dialog-open');opener?.focus({preventScroll:true});});
     dialog.querySelectorAll('[data-close-dialog]').forEach(button=>button.addEventListener('click',()=>closeDialog(dialog)));
     dialog.addEventListener('click',event=>{const box=dialog.getBoundingClientRect();if(event.target===dialog&&(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom))closeDialog(dialog);});
@@ -45,12 +46,24 @@ export function initSite() {
     openDialog(picker,query);
   }));
   document.querySelectorAll('[data-toggle-password]').forEach(button=>button.addEventListener('click',()=>{const field=document.getElementById(button.dataset.togglePassword);field.type=field.type==='password'?'text':'password';button.textContent=field.type==='password'?'Lihat':'Sembunyikan';}));
+  const authTypeGroup=document.querySelector('[data-auth-type-group]');
+  if(authTypeGroup){
+    const authMode=authTypeGroup.dataset.authMode, poster=document.querySelector('[data-auth-poster]'), intro=document.getElementById('intro'), cardField=document.querySelector('[data-auth-card-field]'), cardInput=cardField?.querySelector('[data-card-input]');
+    const syncAuthType=()=>{
+      const selected=authTypeGroup.querySelector('input[name="category"]:checked')?.value==='pelajar'?'pelajar':'umum';
+      const isStudent=selected==='pelajar';
+      if(poster)poster.src='/images/poster-'+(isStudent?'31':(authMode==='daftar'?'30':'29'))+'.png';
+      if(intro&&authMode==='masuk')intro.textContent=isStudent?'Masuk sebagai Pelajar / Mahasiswa untuk mengakses tarif pelajar.':'Masuk ke akunmu untuk melanjutkan.';
+      if(cardField){cardField.hidden=!isStudent;if(cardInput){cardInput.disabled=!isStudent;cardInput.required=isStudent;}}
+    };
+    authTypeGroup.addEventListener('change',syncAuthType);
+  }
   document.querySelectorAll('[data-print]').forEach(button=>button.addEventListener('click',()=>window.print()));
   document.addEventListener('change',event=>{
     const input=event.target.closest('[data-card-input]');if(!input)return;const file=input.files?.[0];
     const invalid=file&&(file.size<1||file.size>5*1024*1024||!/^image\/(jpeg|png)$|^application\/pdf$/.test(file.type)||! /\.(jpe?g|png|pdf)$/i.test(file.name));
     input.setCustomValidity(invalid?'Pilih JPG, PNG, atau PDF berukuran maksimal 5 MB.':'');
-    const label=input.closest('label')?.querySelector('[data-file-label]');if(label)label.textContent=file?file.name:'Pilih file kartu pelajar';
+    const label=input.closest('label')?.querySelector('[data-file-label]');if(label)label.textContent=file?file.name:(label.dataset.defaultLabel||'Pilih file kartu pelajar');
     input.closest('.student-card-dropzone')?.classList.toggle('has-file',Boolean(file&&!invalid));if(invalid)input.reportValidity();
   });
   document.querySelectorAll('[data-facility]').forEach(button=>button.addEventListener('click',()=>{

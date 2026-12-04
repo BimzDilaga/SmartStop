@@ -23,10 +23,32 @@ class EmailService
             throw new \RuntimeException('Konfigurasikan pengiriman email SMTP untuk OTP.');
         }
 
-        $body = "Kode OTP Anda adalah {$otp}.\nKode berlaku selama 5 menit.\nJangan bagikan kode ini kepada siapa pun.";
+        if (config('mail.default') === 'smtp' && ! app()->environment('testing')) {
+            $host = (string) config('mail.mailers.smtp.host', '');
+            $username = (string) config('mail.mailers.smtp.username', '');
+            $password = (string) config('mail.mailers.smtp.password', '');
+            if ($host === '' || $username === '' || $password === '') {
+                throw new \RuntimeException('SMTP Gmail belum dikonfigurasi. Isi MAIL_HOST, MAIL_USERNAME, dan App Password pada MAIL_PASSWORD di .env.');
+            }
+        }
 
-        Mail::raw($body, function ($message) use ($email) {
-            $message->to($email)->subject('Kode Verifikasi SmartStop');
+        $isReset = $purpose === 'reset_password';
+        $subject = $isReset ? 'Kode Reset Kata Sandi SmartStop' : 'Kode Verifikasi Akun SmartStop';
+        $actionLabel = $isReset ? 'reset kata sandi akun SmartStop' : 'verifikasi pendaftaran akun SmartStop';
+        $body = "Halo,\n\nKode OTP untuk {$actionLabel} Anda adalah:\n\n{$otp}\n\nKode ini berlaku selama 5 menit dan hanya dapat digunakan satu kali.\nJangan bagikan kode ini kepada siapa pun.\n\nSalam,\nTim SmartStop";
+
+        $smtpUsername = (string) config('mail.mailers.smtp.username', '');
+        $fromAddress = (string) config('mail.from.address', '');
+        $fromName = (string) config('mail.from.name', 'SmartStop');
+        if ($smtpUsername !== '' && ($fromAddress === '' || $fromAddress === 'noreply@example.test')) {
+            $fromAddress = $smtpUsername;
+        }
+
+        Mail::raw($body, function ($message) use ($email, $subject, $fromAddress, $fromName) {
+            if ($fromAddress !== '') {
+                $message->from($fromAddress, $fromName);
+            }
+            $message->to($email)->subject($subject);
         });
     }
 }

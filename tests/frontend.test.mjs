@@ -4,11 +4,76 @@ import { createTicketDraft, createTicketOrder, validateTicketDraft, cardFileErro
 import { createDemoFleet, advanceDemoFleet, arrivalAt, ticketQuote } from "../resources/js/domain/fleet.js";
 import { normalizeFleetSnapshot } from "../resources/js/services/fleetAdapter.js";
 import { createApiClient, createSmartStopApi, ApiError } from "../resources/js/services/smartstopApi.js";
+import { locateBus, stationArrival, incomingBuses, stationBooking } from "../resources/js/domain/station.js";
+import { wibDateTimeInput, evidenceError, buildFeedbackPayload, validateFeedbackDraft } from "../resources/js/domain/feedback.js";
 
 const now = new Date("2026-11-27T13:00:00Z");
 const trip = { from: "Terminal Bulupitu", to: "Terminal Bukateja" };
 const validCard = { name: "kartu-contoh.png", type: "image/png", size: 1200 };
 const draft = () => createTicketDraft({ name: "Penumpang Uji", trip }, now);
+const feedbackDraft = () => ({ topic:'fasilitas', location:'Terminal Bulupitu', incident_at:'2026-11-27T19:30', urgency:'standar', details:'Papan informasi rusak di area tunggu.', contact:'' });
+
+test('reports preserve location, WIB time, urgency and optional contact in the existing API contract', () => {
+  const payload = buildFeedbackPayload({ ...feedbackDraft(), urgency:'mendesak', contact:'operator@example.test' }, now);
+  assert.equal(payload.category, 'Keluhan');
+  assert.deepEqual(Object.keys(payload).sort(), ['category','message','subject']);
+  for (const text of ['Terminal Bulupitu','2026-11-27 19:30','Mendesak','operator@example.test','Papan informasi rusak']) assert.ok(payload.message.includes(text));
+  assert.equal(buildFeedbackPayload({ ...feedbackDraft(), topic:'barang' }, now).category, 'Lainnya');
+  assert.match(buildFeedbackPayload(feedbackDraft(), now).message, /Tidak dicantumkan/);
+});
+
+test('reports reject impossible or future WIB dates and invalid contact details', () => {
+  assert.equal(wibDateTimeInput(new Date('2026-11-27T18:04:00Z')), '2026-11-28T01:04');
+  for (const incident_at of ['2026-02-30T12:00','2026-11-28T12:00','invalid']) assert.ok(validateFeedbackDraft({ ...feedbackDraft(), incident_at }, now).incident_at);
+  assert.ok(validateFeedbackDraft({ ...feedbackDraft(), contact:'not an email' }, now).contact);
+  assert.deepEqual(validateFeedbackDraft({ ...feedbackDraft(), contact:'+62 812-3456-7890' }, now), {});
+  assert.throws(() => buildFeedbackPayload({ ...feedbackDraft(), location:'' }, now), /lokasi/);
+});
+
+test('rich report payloads stay within backend text limits and photo previews reject unsafe files', () => {
+  const payload = buildFeedbackPayload({ ...feedbackDraft(), location:'A'.repeat(200), details:'B'.repeat(4000) }, now);
+  assert.ok([...payload.subject].length <= 150);
+  assert.ok([...payload.message].length <= 5000);
+  assert.ok(evidenceError({ name:'file.svg', type:'image/svg+xml', size:1024 }));
+  assert.ok(evidenceError({ name:'file.png', type:'image/png', size:6*1024*1024 }));
+  assert.ok(evidenceError({ name:'file.png', type:'image/png', size:0 }));
+  assert.equal(evidenceError({ name:'foto.webp', type:'image/webp', size:1200 }), '');
+});
+
+const stationRoutes = [
+  { id: 'route-db-17', stops: ['Terminal A', 'Halte B', 'Terminal C'] },
+  { id: 'route-db-92', stops: ['Terminal C', 'Halte D', 'Terminal A'] }
+];
+
+test('station arrivals support database route IDs and exclude passed or finished trips', () => {
+  const buses = [
+    { id: 'a', code: 'A', direction: 'route-db-17', stopPosition: 1.5 },
+    { id: 'b', code: 'B', direction: 'route-db-17', stopPosition: .5 },
+    { id: 'c', code: 'C', direction: 'route-db-17', stopPosition: 0, movement: 'finished' },
+    { id: 'd', code: 'D', direction: 'unknown', stopPosition: 0 }
+  ];
+  assert.deepEqual(incomingBuses(buses, 'Halte B', stationRoutes, true).map(row => row.bus.id), ['b']);
+  assert.equal(locateBus(buses[3], stationRoutes), null);
+  assert.equal(locateBus({ ...buses[0], stopPosition: null }, stationRoutes), null);
+  assert.equal(locateBus({ ...buses[0], stopPosition: 99 }, stationRoutes).percent, 100);
+});
+
+test('live station ETA uses operator data and never substitutes demo estimates', () => {
+  const bus = { direction: 'route-db-17', stopPosition: 0, movement: 'at_stop' };
+  assert.equal(stationArrival(bus, 1, stationRoutes).minutes, null);
+  assert.equal(stationArrival(bus, 0, stationRoutes).state, 'arrived');
+  assert.equal(stationArrival({ ...bus, movement: 'en_route' }, 0, stationRoutes).state, 'passed');
+  assert.equal(stationArrival({ ...bus, arrivalByStop: { 1: { state: 'approaching', minutes: 7 } } }, 1, stationRoutes).minutes, 7);
+  assert.equal(stationArrival(bus, 1, stationRoutes, true).minutes, 2);
+});
+
+test('booking from an end terminal finds the valid departure direction and later destinations', () => {
+  const booking = stationBooking(stationRoutes, 'Terminal C', 'route-db-17', 'Terminal C');
+  assert.equal(booking.route.id, 'route-db-92');
+  assert.equal(booking.to, 'Terminal A');
+  assert.deepEqual(booking.destinations, ['Halte D', 'Terminal A']);
+  assert.equal(stationBooking(stationRoutes, 'Missing station', 'route-db-17'), null);
+});
 
 test("departure dates follow WIB and skip today's finished demo schedule", () => {
   assert.equal(todayWib(new Date("2026-11-27T18:00:00Z")), "2026-11-28");

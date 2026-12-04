@@ -28,7 +28,8 @@ class BladePagesTest extends TestCase
     public function test_home_is_public_and_login_is_an_explicit_action(): void
     {
         $this->get('/')->assertOk()->assertSee('Perjalanan')->assertSee(url('/masuk'), false)->assertDontSee('name="password"', false);
-        $this->get('/daftar')->assertSee('name="_token"', false)->assertSee('name="phone"', false);
+        $this->get('/masuk')->assertOk()->assertSee('name="category"', false)->assertSee('value="umum"', false)->assertSee('value="pelajar"', false);
+        $this->get('/daftar')->assertSee('name="_token"', false)->assertSee('name="phone"', false)->assertSee('value="umum"', false)->assertSee('value="pelajar"', false);
     }
 
     public function test_private_pages_require_the_correct_login(): void
@@ -37,6 +38,17 @@ class BladePagesTest extends TestCase
         $this->get('/supir')->assertRedirect('/supir/masuk');
         $this->get('/profil')->assertRedirect('/masuk');
         $this->get('/verifikasi-pendidikan')->assertRedirect('/masuk');
+    }
+
+    public function test_report_page_prefills_station_but_keeps_unsupported_uploads_and_contact_links_inactive(): void
+    {
+        $this->get('/lapor?halte=Terminal%20Bulupitu&kategori=Antrean%20padat')
+            ->assertOk()->assertSee('PUSAT LAPOR &amp; ASPIRASI', false)
+            ->assertSee('value="Terminal Bulupitu"', false)
+            ->assertSee('Masuk untuk Kirim Laporan')
+            ->assertSee('Unggah foto segera tersedia')
+            ->assertSee('Segera tersedia')
+            ->assertDontSee('href="tel:', false)->assertDontSee('https://wa.me/');
     }
 
     public function test_demo_admin_requires_an_explicit_local_flag(): void

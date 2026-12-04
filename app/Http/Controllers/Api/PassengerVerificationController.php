@@ -10,10 +10,31 @@ use Illuminate\Support\Facades\DB;
 
 class PassengerVerificationController extends Controller
 {
-    private function isValidDocument(UploadedFile $file, string $contents): bool
+    public static function validateUploadedDocument(?UploadedFile $file): array
     {
-        $mime = $file->getClientMimeType();
+        if (!$file || !$file->isValid()) {
+            return ['error' => 'Dokumen identitas wajib diunggah.', 'status' => 400];
+        }
 
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            return ['error' => 'Ukuran dokumen maksimal 5 MB.', 'status' => 413];
+        }
+
+        $mime = (string) $file->getClientMimeType();
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true)) {
+            return ['error' => 'Dokumen harus berformat JPG, PNG, atau PDF.', 'status' => 415];
+        }
+
+        $contents = file_get_contents($file->getRealPath());
+        if ($contents === false || !self::hasValidSignature($mime, $contents)) {
+            return ['error' => 'Isi file tidak sesuai format dokumen.', 'status' => 415];
+        }
+
+        return ['error' => null, 'status' => 200, 'mime' => $mime, 'contents' => $contents];
+    }
+
+    private static function hasValidSignature(string $mime, string $contents): bool
+    {
         if ($mime === 'image/jpeg') {
             return strlen($contents) >= 3
                 && ord($contents[0]) === 0xff
@@ -87,23 +108,12 @@ class PassengerVerificationController extends Controller
         }
 
         $file = $request->file('document');
-        if (!$file || !$file->isValid()) {
-            return response()->json(['message' => 'Dokumen identitas wajib diunggah.'], 400);
+        $validated = self::validateUploadedDocument($file);
+        if ($validated['error'] !== null) {
+            return response()->json(['message' => $validated['error']], $validated['status']);
         }
-
-        if ($file->getSize() > 5 * 1024 * 1024) {
-            return response()->json(['message' => 'Ukuran dokumen maksimal 5 MB.'], 413);
-        }
-
-        $mime = $file->getClientMimeType();
-        if (!in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true)) {
-            return response()->json(['message' => 'Dokumen harus berformat JPG, PNG, atau PDF.'], 415);
-        }
-
-        $contents = file_get_contents($file->getRealPath());
-        if ($contents === false || !$this->isValidDocument($file, $contents)) {
-            return response()->json(['message' => 'Isi file tidak sesuai format dokumen.'], 415);
-        }
+        $mime = $validated['mime'];
+        $contents = $validated['contents'];
 
         $actor = $request->attributes->get('smartstop_user');
 

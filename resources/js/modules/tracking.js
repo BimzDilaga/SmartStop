@@ -3,6 +3,7 @@ import { openDialog, closeDialog } from './site.js';
 
 const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 12h14M8 19v2m8-2v2M8 16h.01M16 16h.01"/></svg>';
 export function initTracking() {
+  if (document.body.dataset.page === 'peta') return;
   const data=context.transit;if(!data)return;
   const routes=data.directions || [];let fleet=data.fleet || [];
   const params=new URLSearchParams(location.search);

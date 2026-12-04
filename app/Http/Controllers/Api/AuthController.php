@@ -10,6 +10,7 @@ use App\Services\OtpService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -74,24 +75,61 @@ class AuthController extends Controller
             ], 400);
         }
 
-        if ($category && $category !== 'umum') {
+        $allowedCategories = ['umum', 'pelajar', 'mahasiswa'];
+        $normalizedCategory = is_string($category) && $category !== '' ? strtolower(trim($category)) : 'umum';
+        if (!in_array($normalizedCategory, $allowedCategories, true)) {
             return response()->json([
-                'message' => 'Registrasi pelajar belum diaktifkan',
+                'message' => 'Tipe akun tidak valid. Pilih Umum atau Pelajar',
             ], 400);
+        }
+
+        $uploadedDocument = null;
+        if ($normalizedCategory !== 'umum' && $request->hasFile('document')) {
+            $file = $request->file('document');
+            $validated = PassengerVerificationController::validateUploadedDocument($file);
+            if ($validated['error'] !== null) {
+                return response()->json(['message' => $validated['error']], $validated['status']);
+            }
+            $uploadedDocument = [
+                'name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                'mime' => $validated['mime'],
+                'size' => (int) $file->getSize(),
+                'data' => 'ENC1:'.Crypt::encryptString($validated['contents']),
+            ];
         }
 
         $rounds = (int) config('hashing.bcrypt.rounds', 12);
 
         try {
-            $user = User::create([
-                'name' => trim($name),
-                'email' => $email,
-                'phone' => $phone ?: null,
-                'password_hash' => Hash::make($password, ['rounds' => $rounds]),
-                'role' => 'penumpang',
-                'category' => 'umum',
-                'status' => 'menunggu_verifikasi',
-            ]);
+            $user = DB::transaction(function () use ($name, $email, $phone, $password, $rounds, $normalizedCategory, $uploadedDocument) {
+                $user = User::create([
+                    'name' => trim($name),
+                    'email' => $email,
+                    'phone' => $phone ?: null,
+                    'password_hash' => Hash::make($password, ['rounds' => $rounds]),
+                    'role' => 'penumpang',
+                    'category' => $normalizedCategory,
+                    'status' => 'menunggu_verifikasi',
+                ]);
+
+                if ($uploadedDocument !== null) {
+                    DB::table('verifikasi_pendidikan')->insert([
+                        'user_id' => $user->id,
+                        'category' => $normalizedCategory,
+                        'institution' => 'Pendaftaran Pelajar',
+                        'student_number' => '-',
+                        'document_name' => $uploadedDocument['name'],
+                        'document_mime' => $uploadedDocument['mime'],
+                        'document_size' => $uploadedDocument['size'],
+                        'document_data' => $uploadedDocument['data'],
+                        'status' => 'Menunggu',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                return $user;
+            });
         } catch (QueryException $e) {
             if (($e->errorInfo[1] ?? null) === 1062 || str_contains(strtolower($e->getMessage()), 'unique')) {
                 return response()->json([
@@ -105,10 +143,11 @@ class AuthController extends Controller
         $this->otpService->createOTP($user->id, $email, 'register');
 
         return response()->json([
-            'message' => 'Registrasi berhasil. Silakan verifikasi OTP',
+            'message' => 'Registrasi berhasil. Silakan cek email untuk kode OTP verifikasi',
             'data' => [
                 'id' => $user->id,
                 'email' => $email,
+                'category' => $user->category,
                 'requiresVerification' => true,
             ],
         ], 201);
@@ -184,6 +223,18 @@ class AuthController extends Controller
     {
         $email = $this->normalizeEmail($request->input('email'));
         $password = $request->input('password');
+        $requestedCategory = $expectedRole === 'penumpang' ? $request->input('category') : null;
+
+        if (is_string($requestedCategory) && $requestedCategory !== '') {
+            $requestedCategory = strtolower(trim($requestedCategory));
+            if (!in_array($requestedCategory, ['umum', 'pelajar', 'mahasiswa'], true)) {
+                return response()->json([
+                    'message' => 'Tipe akun tidak valid. Pilih Umum atau Pelajar',
+                ], 400);
+            }
+        } else {
+            $requestedCategory = null;
+        }
 
         if ($email === '' || !$this->validPassword($password)) {
             return response()->json([
@@ -199,6 +250,20 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'Email atau password salah',
             ], 401);
+        }
+
+        if ($requestedCategory !== null) {
+            $isStudentAccount = in_array($user->category, ['pelajar', 'mahasiswa'], true);
+            if ($requestedCategory === 'umum' && $isStudentAccount) {
+                return response()->json([
+                    'message' => 'Akun ini terdaftar sebagai Pelajar. Silakan pilih tipe login Pelajar.',
+                ], 403);
+            }
+            if (in_array($requestedCategory, ['pelajar', 'mahasiswa'], true) && !$isStudentAccount) {
+                return response()->json([
+                    'message' => 'Akun ini terdaftar sebagai Umum. Silakan pilih tipe login Umum.',
+                ], 403);
+            }
         }
 
         $rounds = (int) config('hashing.bcrypt.rounds', 12);
