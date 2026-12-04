@@ -28,7 +28,8 @@ class BladePagesTest extends TestCase
     public function test_home_is_public_and_login_is_an_explicit_action(): void
     {
         $this->get('/')->assertOk()->assertSee('Perjalanan')->assertSee(url('/masuk'), false)->assertDontSee('name="password"', false);
-        $this->get('/daftar')->assertSee('name="_token"', false)->assertSee('name="phone"', false);
+        $this->get('/masuk')->assertOk()->assertSee('name="category"', false)->assertSee('value="umum"', false)->assertSee('value="pelajar"', false);
+        $this->get('/daftar')->assertSee('name="_token"', false)->assertSee('name="phone"', false)->assertSee('value="umum"', false)->assertSee('value="pelajar"', false);
     }
 
     public function test_private_pages_require_the_correct_login(): void

@@ -74,9 +74,11 @@ class AuthController extends Controller
             ], 400);
         }
 
-        if ($category && $category !== 'umum') {
+        $allowedCategories = ['umum', 'pelajar', 'mahasiswa'];
+        $normalizedCategory = is_string($category) && $category !== '' ? strtolower(trim($category)) : 'umum';
+        if (!in_array($normalizedCategory, $allowedCategories, true)) {
             return response()->json([
-                'message' => 'Registrasi pelajar belum diaktifkan',
+                'message' => 'Tipe akun tidak valid. Pilih Umum atau Pelajar',
             ], 400);
         }
 
@@ -89,7 +91,7 @@ class AuthController extends Controller
                 'phone' => $phone ?: null,
                 'password_hash' => Hash::make($password, ['rounds' => $rounds]),
                 'role' => 'penumpang',
-                'category' => 'umum',
+                'category' => $normalizedCategory,
                 'status' => 'menunggu_verifikasi',
             ]);
         } catch (QueryException $e) {
@@ -105,10 +107,11 @@ class AuthController extends Controller
         $this->otpService->createOTP($user->id, $email, 'register');
 
         return response()->json([
-            'message' => 'Registrasi berhasil. Silakan verifikasi OTP',
+            'message' => 'Registrasi berhasil. Silakan cek email untuk kode OTP verifikasi',
             'data' => [
                 'id' => $user->id,
                 'email' => $email,
+                'category' => $user->category,
                 'requiresVerification' => true,
             ],
         ], 201);
@@ -184,6 +187,18 @@ class AuthController extends Controller
     {
         $email = $this->normalizeEmail($request->input('email'));
         $password = $request->input('password');
+        $requestedCategory = $expectedRole === 'penumpang' ? $request->input('category') : null;
+
+        if (is_string($requestedCategory) && $requestedCategory !== '') {
+            $requestedCategory = strtolower(trim($requestedCategory));
+            if (!in_array($requestedCategory, ['umum', 'pelajar', 'mahasiswa'], true)) {
+                return response()->json([
+                    'message' => 'Tipe akun tidak valid. Pilih Umum atau Pelajar',
+                ], 400);
+            }
+        } else {
+            $requestedCategory = null;
+        }
 
         if ($email === '' || !$this->validPassword($password)) {
             return response()->json([
@@ -199,6 +214,20 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'Email atau password salah',
             ], 401);
+        }
+
+        if ($requestedCategory !== null) {
+            $isStudentAccount = in_array($user->category, ['pelajar', 'mahasiswa'], true);
+            if ($requestedCategory === 'umum' && $isStudentAccount) {
+                return response()->json([
+                    'message' => 'Akun ini terdaftar sebagai Pelajar. Silakan pilih tipe login Pelajar.',
+                ], 403);
+            }
+            if (in_array($requestedCategory, ['pelajar', 'mahasiswa'], true) && !$isStudentAccount) {
+                return response()->json([
+                    'message' => 'Akun ini terdaftar sebagai Umum. Silakan pilih tipe login Umum.',
+                ], 403);
+            }
         }
 
         $rounds = (int) config('hashing.bcrypt.rounds', 12);

@@ -106,4 +106,65 @@ class WebRoleIntegrationTest extends TestCase
         $this->get('/peta-halte')->assertOk()->assertViewHas('transit', fn ($data) => $data['directions'][0]['title'] === 'Rute Diperbarui' && $data['directions'][0]['stopIds'] === ['HLT-TEST000A', 'HLT-TEST000B']);
         $this->get('/status-armada')->assertOk()->assertJsonPath('fleet.0.stopPosition', 1)->assertJsonPath('fleet.0.passengers', 0)->assertJsonPath('fleet.0.reportedAt', fn ($value) => is_string($value) && strtotime($value) !== false)->assertDontSee('Supir Privat Uji');
     }
+
+    public function test_passenger_can_register_and_login_as_pelajar_or_umum_with_email_otp(): void
+    {
+        config(['smartstop.otp_secret' => 'test-otp-secret-key', 'smartstop.otp_mode' => 'email']);
+        $capturedOtp = null;
+        \Illuminate\Support\Facades\Mail::shouldReceive('raw')
+            ->once()
+            ->withArgs(function (string $body, \Closure $callback) use (&$capturedOtp) {
+                if (preg_match('/\b(\d{6})\b/', $body, $matches)) {
+                    $capturedOtp = $matches[1];
+                }
+
+                return $capturedOtp !== null;
+            });
+
+        $this->post('/akun/register', [
+            'name' => 'Pelajar Uji',
+            'phone' => '081234567890',
+            'email' => 'pelajar.uji@gmail.com',
+            'password' => 'Rahasia123!',
+            'category' => 'pelajar',
+        ])->assertRedirect('/verifikasi-email');
+
+        $this->assertNotNull($capturedOtp);
+        $this->assertDatabaseHas('users', ['email' => 'pelajar.uji@gmail.com', 'category' => 'pelajar', 'status' => 'menunggu_verifikasi']);
+
+        $this->post('/akun/verify', [
+            'email' => 'pelajar.uji@gmail.com',
+            'otp' => $capturedOtp,
+        ])->assertRedirect('/masuk');
+
+        $this->assertDatabaseHas('users', ['email' => 'pelajar.uji@gmail.com', 'status' => 'aktif']);
+
+        $this->post('/akun/login', [
+            'email' => 'pelajar.uji@gmail.com',
+            'password' => 'Rahasia123!',
+            'category' => 'umum',
+        ])->assertSessionHasErrors('form');
+
+        $this->post('/akun/login', [
+            'email' => 'pelajar.uji@gmail.com',
+            'password' => 'Rahasia123!',
+            'category' => 'pelajar',
+        ])->assertRedirect('/')->assertCookie('smartstop_session');
+
+        User::create([
+            'name' => 'Umum Uji',
+            'email' => 'umum.uji@gmail.com',
+            'password_hash' => 'Rahasia123!',
+            'role' => 'penumpang',
+            'category' => 'umum',
+            'status' => 'aktif',
+            'email_verified_at' => now(),
+        ]);
+
+        $this->post('/akun/login', [
+            'email' => 'umum.uji@gmail.com',
+            'password' => 'Rahasia123!',
+            'category' => 'pelajar',
+        ])->assertSessionHasErrors('form');
+    }
 }

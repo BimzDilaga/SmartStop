@@ -46,6 +46,17 @@ export function initSite() {
     openDialog(picker,query);
   }));
   document.querySelectorAll('[data-toggle-password]').forEach(button=>button.addEventListener('click',()=>{const field=document.getElementById(button.dataset.togglePassword);field.type=field.type==='password'?'text':'password';button.textContent=field.type==='password'?'Lihat':'Sembunyikan';}));
+  const authTypeGroup=document.querySelector('[data-auth-type-group]');
+  if(authTypeGroup){
+    const authMode=authTypeGroup.dataset.authMode, poster=document.querySelector('[data-auth-poster]'), intro=document.getElementById('intro'), note=document.querySelector('[data-auth-type-note]');
+    const syncAuthType=()=>{
+      const selected=authTypeGroup.querySelector('input[name="category"]:checked')?.value==='pelajar'?'pelajar':'umum';
+      if(poster)poster.src='/images/poster-'+(selected==='pelajar'?'31':(authMode==='daftar'?'30':'29'))+'.png';
+      if(intro&&authMode==='masuk')intro.textContent=selected==='pelajar'?'Masuk sebagai Pelajar untuk mengakses tarif pelajar.':'Masuk sebagai Penumpang Umum untuk melanjutkan perjalananmu.';
+      if(note&&authMode==='daftar')note.textContent=selected==='pelajar'?'Akun terdaftar sebagai Pelajar. Kode OTP verifikasi hanya dikirim ke Gmail/email.':'Akun terdaftar sebagai Umum. Nomor HP tidak memakai OTP; kode OTP hanya dikirim ke Gmail/email.';
+    };
+    authTypeGroup.addEventListener('change',syncAuthType);
+  }
   document.querySelectorAll('[data-print]').forEach(button=>button.addEventListener('click',()=>window.print()));
   document.addEventListener('change',event=>{
     const input=event.target.closest('[data-card-input]');if(!input)return;const file=input.files?.[0];

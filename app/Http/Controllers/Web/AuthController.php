@@ -17,19 +17,20 @@ class AuthController extends Controller
     {
         $methods = ['login' => 'passengerLogin', 'admin' => 'adminLogin', 'supir' => 'driverLogin', 'register' => 'register', 'verify' => 'verifyEmail', 'resend' => 'resendVerification', 'forgot' => 'forgotPassword', 'reset' => 'resetPassword', 'logout' => 'logout'];
         abort_unless(isset($methods[$action]), 404);
-        if ($action === 'register') {
-            $request->merge(['category' => 'umum']);
-        }
         try {
             $response = $api->{$methods[$action]}($request);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $error) {
+            report($error);
+
+            return back()->withErrors(['form' => $error->getMessage() ?: 'Layanan akun belum dapat dihubungi. Silakan coba lagi.'])->withInput($request->only('name', 'email', 'phone', 'category'));
         } catch (\Throwable $error) {
             report($error);
 
-            return back()->withErrors(['form' => 'Layanan akun belum dapat dihubungi. Silakan coba lagi.'])->withInput($request->only('name', 'email', 'phone'));
+            return back()->withErrors(['form' => 'Layanan akun belum dapat dihubungi. Silakan coba lagi.'])->withInput($request->only('name', 'email', 'phone', 'category'));
         }
         $payload = $response->getData(true);
         if ($response->getStatusCode() >= 400) {
-            return back()->withErrors(['form' => $payload['message'] ?? 'Permintaan belum dapat diproses.'])->withInput($request->only('name', 'email', 'phone'));
+            return back()->withErrors(['form' => $payload['message'] ?? 'Permintaan belum dapat diproses.'])->withInput($request->only('name', 'email', 'phone', 'category'));
         }
         if (in_array($action, ['login', 'admin', 'supir'], true)) {
             $request->session()->regenerate();
