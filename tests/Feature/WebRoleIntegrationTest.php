@@ -121,16 +121,19 @@ class WebRoleIntegrationTest extends TestCase
                 return $capturedOtp !== null;
             });
 
+        $rawCard = "%PDF-1.4\nKartu pelajar uji\n%%EOF";
         $this->post('/akun/register', [
             'name' => 'Pelajar Uji',
             'phone' => '081234567890',
             'email' => 'pelajar.uji@gmail.com',
             'password' => 'Rahasia123!',
             'category' => 'pelajar',
+            'document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('kartu-pelajar.pdf', $rawCard),
         ])->assertRedirect('/verifikasi-email');
 
         $this->assertNotNull($capturedOtp);
         $this->assertDatabaseHas('users', ['email' => 'pelajar.uji@gmail.com', 'category' => 'pelajar', 'status' => 'menunggu_verifikasi']);
+        $this->assertDatabaseHas('verifikasi_pendidikan', ['document_name' => 'kartu-pelajar.pdf', 'category' => 'pelajar', 'status' => 'Menunggu']);
 
         $this->post('/akun/verify', [
             'email' => 'pelajar.uji@gmail.com',

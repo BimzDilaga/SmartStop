@@ -48,12 +48,13 @@ export function initSite() {
   document.querySelectorAll('[data-toggle-password]').forEach(button=>button.addEventListener('click',()=>{const field=document.getElementById(button.dataset.togglePassword);field.type=field.type==='password'?'text':'password';button.textContent=field.type==='password'?'Lihat':'Sembunyikan';}));
   const authTypeGroup=document.querySelector('[data-auth-type-group]');
   if(authTypeGroup){
-    const authMode=authTypeGroup.dataset.authMode, poster=document.querySelector('[data-auth-poster]'), intro=document.getElementById('intro'), note=document.querySelector('[data-auth-type-note]');
+    const authMode=authTypeGroup.dataset.authMode, poster=document.querySelector('[data-auth-poster]'), intro=document.getElementById('intro'), cardField=document.querySelector('[data-auth-card-field]'), cardInput=cardField?.querySelector('[data-card-input]');
     const syncAuthType=()=>{
       const selected=authTypeGroup.querySelector('input[name="category"]:checked')?.value==='pelajar'?'pelajar':'umum';
-      if(poster)poster.src='/images/poster-'+(selected==='pelajar'?'31':(authMode==='daftar'?'30':'29'))+'.png';
-      if(intro&&authMode==='masuk')intro.textContent=selected==='pelajar'?'Masuk sebagai Pelajar untuk mengakses tarif pelajar.':'Masuk sebagai Penumpang Umum untuk melanjutkan perjalananmu.';
-      if(note&&authMode==='daftar')note.textContent=selected==='pelajar'?'Akun terdaftar sebagai Pelajar. Kode OTP verifikasi hanya dikirim ke Gmail/email.':'Akun terdaftar sebagai Umum. Nomor HP tidak memakai OTP; kode OTP hanya dikirim ke Gmail/email.';
+      const isStudent=selected==='pelajar';
+      if(poster)poster.src='/images/poster-'+(isStudent?'31':(authMode==='daftar'?'30':'29'))+'.png';
+      if(intro&&authMode==='masuk')intro.textContent=isStudent?'Masuk sebagai Pelajar / Mahasiswa untuk mengakses tarif pelajar.':'Masuk ke akunmu untuk melanjutkan.';
+      if(cardField){cardField.hidden=!isStudent;if(cardInput){cardInput.disabled=!isStudent;cardInput.required=isStudent;}}
     };
     authTypeGroup.addEventListener('change',syncAuthType);
   }
@@ -62,7 +63,7 @@ export function initSite() {
     const input=event.target.closest('[data-card-input]');if(!input)return;const file=input.files?.[0];
     const invalid=file&&(file.size<1||file.size>5*1024*1024||!/^image\/(jpeg|png)$|^application\/pdf$/.test(file.type)||! /\.(jpe?g|png|pdf)$/i.test(file.name));
     input.setCustomValidity(invalid?'Pilih JPG, PNG, atau PDF berukuran maksimal 5 MB.':'');
-    const label=input.closest('label')?.querySelector('[data-file-label]');if(label)label.textContent=file?file.name:'Pilih file kartu pelajar';
+    const label=input.closest('label')?.querySelector('[data-file-label]');if(label)label.textContent=file?file.name:(label.dataset.defaultLabel||'Pilih file kartu pelajar');
     input.closest('.student-card-dropzone')?.classList.toggle('has-file',Boolean(file&&!invalid));if(invalid)input.reportValidity();
   });
   document.querySelectorAll('[data-facility]').forEach(button=>button.addEventListener('click',()=>{

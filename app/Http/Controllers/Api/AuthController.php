@@ -10,6 +10,7 @@ use App\Services\OtpService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -82,18 +83,53 @@ class AuthController extends Controller
             ], 400);
         }
 
+        $uploadedDocument = null;
+        if ($normalizedCategory !== 'umum' && $request->hasFile('document')) {
+            $file = $request->file('document');
+            $validated = PassengerVerificationController::validateUploadedDocument($file);
+            if ($validated['error'] !== null) {
+                return response()->json(['message' => $validated['error']], $validated['status']);
+            }
+            $uploadedDocument = [
+                'name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                'mime' => $validated['mime'],
+                'size' => (int) $file->getSize(),
+                'data' => 'ENC1:'.Crypt::encryptString($validated['contents']),
+            ];
+        }
+
         $rounds = (int) config('hashing.bcrypt.rounds', 12);
 
         try {
-            $user = User::create([
-                'name' => trim($name),
-                'email' => $email,
-                'phone' => $phone ?: null,
-                'password_hash' => Hash::make($password, ['rounds' => $rounds]),
-                'role' => 'penumpang',
-                'category' => $normalizedCategory,
-                'status' => 'menunggu_verifikasi',
-            ]);
+            $user = DB::transaction(function () use ($name, $email, $phone, $password, $rounds, $normalizedCategory, $uploadedDocument) {
+                $user = User::create([
+                    'name' => trim($name),
+                    'email' => $email,
+                    'phone' => $phone ?: null,
+                    'password_hash' => Hash::make($password, ['rounds' => $rounds]),
+                    'role' => 'penumpang',
+                    'category' => $normalizedCategory,
+                    'status' => 'menunggu_verifikasi',
+                ]);
+
+                if ($uploadedDocument !== null) {
+                    DB::table('verifikasi_pendidikan')->insert([
+                        'user_id' => $user->id,
+                        'category' => $normalizedCategory,
+                        'institution' => 'Pendaftaran Pelajar',
+                        'student_number' => '-',
+                        'document_name' => $uploadedDocument['name'],
+                        'document_mime' => $uploadedDocument['mime'],
+                        'document_size' => $uploadedDocument['size'],
+                        'document_data' => $uploadedDocument['data'],
+                        'status' => 'Menunggu',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                return $user;
+            });
         } catch (QueryException $e) {
             if (($e->errorInfo[1] ?? null) === 1062 || str_contains(strtolower($e->getMessage()), 'unique')) {
                 return response()->json([
