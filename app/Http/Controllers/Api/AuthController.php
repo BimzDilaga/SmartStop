@@ -83,6 +83,12 @@ class AuthController extends Controller
             ], 400);
         }
 
+        if ($normalizedCategory !== 'umum' && ! $request->hasFile('document')) {
+            return response()->json(['message' => 'Kartu pelajar atau mahasiswa wajib diunggah.'], 422);
+        }
+        if ($normalizedCategory !== 'umum') {
+            $request->validate(['institution' => 'required|string|max:150', 'student_number' => 'required|string|max:50']);
+        }
         $uploadedDocument = null;
         if ($normalizedCategory !== 'umum' && $request->hasFile('document')) {
             $file = $request->file('document');
@@ -101,14 +107,15 @@ class AuthController extends Controller
         $rounds = (int) config('hashing.bcrypt.rounds', 12);
 
         try {
-            $user = DB::transaction(function () use ($name, $email, $phone, $password, $rounds, $normalizedCategory, $uploadedDocument) {
+            $user = DB::transaction(function () use ($name, $email, $phone, $password, $rounds, $normalizedCategory, $uploadedDocument, $request) {
                 $user = User::create([
                     'name' => trim($name),
                     'email' => $email,
                     'phone' => $phone ?: null,
                     'password_hash' => Hash::make($password, ['rounds' => $rounds]),
                     'role' => 'penumpang',
-                    'category' => $normalizedCategory,
+                    'category' => 'umum',
+                    'registration_category' => $normalizedCategory,
                     'status' => 'menunggu_verifikasi',
                 ]);
 
@@ -116,8 +123,8 @@ class AuthController extends Controller
                     DB::table('verifikasi_pendidikan')->insert([
                         'user_id' => $user->id,
                         'category' => $normalizedCategory,
-                        'institution' => 'Pendaftaran Pelajar',
-                        'student_number' => '-',
+                        'institution' => trim($request->input('institution')),
+                        'student_number' => trim($request->input('student_number')),
                         'document_name' => $uploadedDocument['name'],
                         'document_mime' => $uploadedDocument['mime'],
                         'document_size' => $uploadedDocument['size'],
@@ -253,7 +260,8 @@ class AuthController extends Controller
         }
 
         if ($requestedCategory !== null) {
-            $isStudentAccount = in_array($user->category, ['pelajar', 'mahasiswa'], true);
+            $isStudentAccount = in_array($user->registration_category, ['pelajar', 'mahasiswa'], true)
+                || in_array($user->category, ['pelajar', 'mahasiswa'], true);
             if ($requestedCategory === 'umum' && $isStudentAccount) {
                 return response()->json([
                     'message' => 'Akun ini terdaftar sebagai Pelajar. Silakan pilih tipe login Pelajar.',

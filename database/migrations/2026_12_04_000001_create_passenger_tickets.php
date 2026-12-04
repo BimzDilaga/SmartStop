@@ -8,9 +8,16 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('pesanan', function (Blueprint $t) {
+        // The existing XAMPP schema uses INT UNSIGNED, fresh Laravel schemas use BIGINT.
+        $reference = function (Blueprint $table, string $column, string $target) {
+            $id = collect(Schema::getColumns($target))->firstWhere('name', 'id');
+            $method = $id['type_name'] === 'int' ? 'unsignedInteger' : 'foreignId';
+            return $table->$method($column);
+        };
+        Schema::create('pesanan', function (Blueprint $t) use ($reference) {
             $t->id();
-            $t->foreignId('user_id')->constrained('users');
+            $reference($t, 'user_id', 'users');
+            $t->foreign('user_id')->references('id')->on('users');
             $t->uuid('request_key');
             $t->char('request_hash', 64);
             $t->unique(['user_id', 'request_key']);
@@ -18,7 +25,8 @@ return new class extends Migration
             $t->foreign('schedule_id')->references('id')->on('jadwal');
             $t->date('service_date');
             $t->index(['schedule_id', 'service_date']);
-            $t->foreignId('trip_id')->nullable()->constrained('perjalanan');
+            $reference($t, 'trip_id', 'perjalanan')->nullable();
+            $t->foreign('trip_id')->references('id')->on('perjalanan');
             foreach (['origin_id', 'destination_id'] as $column) {
                 $t->string($column, 24);
                 $t->foreign($column)->references('id')->on('halte');
@@ -26,10 +34,11 @@ return new class extends Migration
             $t->unsignedInteger('total');
             $t->timestamp('created_at')->useCurrent();
         });
-        Schema::create('tiket', function (Blueprint $t) {
+        Schema::create('tiket', function (Blueprint $t) use ($reference) {
             $t->uuid('code')->primary();
             $t->foreignId('order_id')->constrained('pesanan');
-            $t->foreignId('passenger_id')->nullable()->constrained('users');
+            $reference($t, 'passenger_id', 'users')->nullable();
+            $t->foreign('passenger_id')->references('id')->on('users');
             $t->string('name', 100);
             $t->string('category', 20);
             $t->unsignedInteger('fare');
@@ -39,8 +48,9 @@ return new class extends Migration
             $t->timestamp('boarded_at')->nullable();
             $t->timestamp('completed_at')->nullable();
         });
-        Schema::create('kode_pendamping', function (Blueprint $t) {
-            $t->foreignId('user_id')->primary()->constrained('users');
+        Schema::create('kode_pendamping', function (Blueprint $t) use ($reference) {
+            $reference($t, 'user_id', 'users')->primary();
+            $t->foreign('user_id')->references('id')->on('users');
             $t->char('token_hash', 64)->unique();
             $t->timestamp('expires_at');
         });

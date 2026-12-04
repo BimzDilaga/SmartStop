@@ -42,6 +42,11 @@
 @endif
 @if($mode === 'daftar')
 <div class="auth-card-field" data-auth-card-field @if($accountType !== 'pelajar') hidden @endif>
+    <label for="institution">Nama sekolah / universitas</label>
+    <input id="institution" name="institution" maxlength="150" value="{{ old('institution') }}" @disabled($accountType !== 'pelajar') @required($accountType === 'pelajar')>
+    <label for="student_number">NIS / NIM</label>
+    <input id="student_number" name="student_number" maxlength="50" value="{{ old('student_number') }}" @disabled($accountType !== 'pelajar') @required($accountType === 'pelajar')>
+    <p class="ticket-helper">Tarif pendidikan berlaku setelah kartu disetujui admin.</p>
     <label for="document">Kartu pelajar / mahasiswa</label>
     <label class="student-card-dropzone auth-card-dropzone" for="document">
         <span class="auth-upload-badge"><x-icon name="upload" /></span>

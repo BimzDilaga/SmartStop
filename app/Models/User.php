@@ -16,6 +16,7 @@ class User extends Authenticatable
         'password_hash',
         'role',
         'category',
+        'registration_category',
         'status',
         'email_verified_at',
         'created_by',
@@ -48,7 +49,8 @@ class User extends Authenticatable
             return false;
         }
 
-        return password_get_info($value)['algo'] !== null;
+        return password_get_info($value)['algo'] !== null
+            || preg_match('/^\$2[ab]\$[0-9]{2}\$[.\/A-Za-z0-9]{53}$/', $value) === 1;
     }
 
     public function setPasswordHashAttribute(?string $value): void
@@ -69,7 +71,11 @@ class User extends Authenticatable
             return false;
         }
 
-        return Hash::check($plainPassword, (string) $this->password_hash);
+        $hash = (string) $this->password_hash;
+        if (str_starts_with($hash, '$2a$') || str_starts_with($hash, '$2b$')) {
+            $hash = '$2y$'.substr($hash, 4);
+        }
+        return Hash::check($plainPassword, $hash);
     }
 
     public function toPublicArray(): array

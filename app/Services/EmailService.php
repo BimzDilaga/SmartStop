@@ -27,7 +27,8 @@ class EmailService
             $host = (string) config('mail.mailers.smtp.host', '');
             $username = (string) config('mail.mailers.smtp.username', '');
             $password = (string) config('mail.mailers.smtp.password', '');
-            if ($host === '' || $username === '' || $password === '') {
+            $localMailbox = app()->environment('local') && in_array($host, ['127.0.0.1', 'localhost', '::1'], true);
+            if ($host === '' || (! $localMailbox && ($username === '' || $password === ''))) {
                 throw new \RuntimeException('SMTP Gmail belum dikonfigurasi. Isi MAIL_HOST, MAIL_USERNAME, dan App Password pada MAIL_PASSWORD di .env.');
             }
         }

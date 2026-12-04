@@ -127,4 +127,46 @@ class PassengerLifecycleTest extends TestCase
         $body['request_key'] = (string) Str::uuid();
         $this->postJson('/api/penumpang/pesanan', $body)->assertUnprocessable();
     }
+    public function test_admin_crud_feedback_and_inbox_through_authorized_endpoints(): void
+    {
+        $this->postJson('/api/layanan/masukan', ['category' => 'Keluhan', 'subject' => 'Halte gelap', 'message' => 'Lampu halte mati.'])->assertCreated();
+        $feedback = $this->getJson('/api/layanan/masukan')->assertOk()->json('data.0.id');
+        $admin = $this->account('admin');
+        $this->asUser($admin);
+        foreach (['dashboard','akun','halte','rute','kendaraan','jadwal','informasi','tarif','masukan','verifikasi'] as $module) {
+            $this->getJson('/api/admin/'.$module)->assertOk();
+            $this->get('/admin/'.$module)->assertOk();
+        }
+        $this->putJson('/api/admin/masukan/'.$feedback.'/status', ['status' => 'Diproses'])->assertOk();
+        $this->putJson('/api/admin/masukan/'.$feedback.'/tanggapan', ['response' => 'Akan diperiksa'])->assertOk();
+        $this->putJson('/api/admin/tarif/umum', ['nominal' => 4500])->assertOk()->assertJsonPath('data.nominal', 4500);
+        $info = ['id' => 'INFO-AUDIT', 'title' => 'Pengumuman uji', 'content' => 'Isi informasi', 'category' => 'Pengumuman', 'status' => 'Draf'];
+        $this->postJson('/api/admin/informasi', $info)->assertCreated();
+        $this->putJson('/api/admin/informasi/INFO-AUDIT', [...$info, 'status' => 'Dipublikasikan'])->assertOk();
+        $this->deleteJson('/api/admin/informasi/INFO-AUDIT')->assertOk();
+        $driver = $this->postJson('/api/admin/akun', ['name' => 'Supir audit', 'email' => 'driver-audit@example.test', 'password' => 'DriverAudit123!', 'role' => 'sopir'])->assertCreated()->json('data.id');
+        $this->putJson('/api/admin/akun/'.$driver, ['name' => 'Supir diperbarui', 'phone' => '081234567890'])->assertOk();
+        $stop = ['id' => 'HLT-AUDIT001', 'name' => 'Halte audit', 'type' => 'Halte portabel', 'area' => 'Banyumas'];
+        $this->postJson('/api/admin/halte', $stop)->assertCreated();
+        $route = ['id' => 'RUTE-AUDIT', 'name' => 'Rute audit', 'area' => 'Banyumas', 'direction' => 'Pergi', 'status' => 'Aktif', 'stopIds' => ['HLT-TEST0001', 'HLT-AUDIT001']];
+        $this->postJson('/api/admin/rute', $route)->assertCreated();
+        $bus = ['id' => 'BUS-AUDIT', 'name' => 'Bus audit', 'plate_number' => 'R 9999 XX', 'capacity' => 30, 'status' => 'Tersedia'];
+        $this->postJson('/api/admin/kendaraan', $bus)->assertCreated();
+        $schedule = ['id' => 'JAD-AUDIT', 'route_id' => 'RUTE-AUDIT', 'vehicle_id' => 'BUS-AUDIT', 'driver_id' => $driver, 'departure_time' => '08:00', 'arrival_time' => '09:00', 'days' => ['Senin'], 'status' => 'Aktif'];
+        $this->postJson('/api/admin/jadwal', $schedule)->assertCreated();
+        $this->putJson('/api/admin/jadwal/JAD-AUDIT', [...$schedule, 'departure_time' => '08:10'])->assertOk();
+        $this->deleteJson('/api/admin/jadwal/JAD-AUDIT')->assertOk();
+        $this->deleteJson('/api/admin/rute/RUTE-AUDIT')->assertOk();
+        $this->deleteJson('/api/admin/halte/HLT-AUDIT001')->assertOk();
+        $this->deleteJson('/api/admin/kendaraan/BUS-AUDIT')->assertOk();
+        $this->deleteJson('/api/admin/akun/'.$driver)->assertOk();
+        $this->asUser($this->buyer);
+        $this->getJson('/api/layanan/masukan')->assertJsonPath('data.0.response', 'Akan diperiksa');
+        $message = DB::table('notifikasi')->insertGetId(['user_id' => $this->buyer->id, 'type' => 'test', 'title' => 'Pesan uji', 'message' => 'Isi pesan']);
+        $this->getJson('/api/penumpang/inbox/unread-count')->assertOk();
+        $this->putJson('/api/penumpang/inbox/'.$message.'/dibaca')->assertOk();
+        $this->putJson('/api/penumpang/inbox/dibaca-semua')->assertOk();
+        $this->assertDatabaseHas('notifikasi', ['id' => $message, 'is_read' => true]);
+    }
+
 }

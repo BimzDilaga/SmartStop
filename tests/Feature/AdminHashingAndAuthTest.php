@@ -98,4 +98,14 @@ class AdminHashingAndAuthTest extends TestCase
             'password' => $legacyPlain,
         ])->assertStatus(200);
     }
+    public function test_node_bcrypt_admin_password_can_login_and_is_upgraded(): void
+    {
+        $hash = '$2b$'.substr(Hash::make('LegacyNode123!'), 4);
+        $id = DB::table('users')->insertGetId(['name' => 'Admin Node', 'email' => 'node@example.test', 'password_hash' => $hash,
+            'role' => 'admin', 'category' => 'umum', 'status' => 'aktif']);
+        $this->postJson('/api/auth/admin/login', ['email' => 'node@example.test', 'password' => 'LegacyNode123!'])->assertOk();
+        $this->assertTrue(Hash::check('LegacyNode123!', DB::table('users')->where('id', $id)->value('password_hash')));
+        $this->postJson('/api/auth/admin/login', ['email' => 'node@example.test', 'password' => 'WrongPassword123!'])->assertUnauthorized();
+    }
+
 }

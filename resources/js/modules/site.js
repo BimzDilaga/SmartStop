@@ -54,9 +54,10 @@ export function initSite() {
       const isStudent=selected==='pelajar';
       if(poster)poster.src='/images/poster-'+(isStudent?'31':(authMode==='daftar'?'30':'29'))+'.png';
       if(intro&&authMode==='masuk')intro.textContent=isStudent?'Masuk sebagai Pelajar / Mahasiswa untuk mengakses tarif pelajar.':'Masuk ke akunmu untuk melanjutkan.';
-      if(cardField){cardField.hidden=!isStudent;if(cardInput){cardInput.disabled=!isStudent;cardInput.required=isStudent;}}
+      if(cardField){cardField.hidden=!isStudent;cardField.querySelectorAll('input').forEach(input=>{input.disabled=!isStudent;input.required=isStudent;});}
     };
     authTypeGroup.addEventListener('change',syncAuthType);
+    syncAuthType();
   }
   document.querySelectorAll('[data-print]').forEach(button=>button.addEventListener('click',()=>window.print()));
   document.addEventListener('change',event=>{
