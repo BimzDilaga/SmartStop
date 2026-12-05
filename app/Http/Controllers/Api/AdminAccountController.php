@@ -17,7 +17,7 @@ class AdminAccountController extends Controller
         $rows = DB::table('users')
             ->whereIn('role', ['penumpang', 'sopir'])
             ->orderByDesc('created_at')
-            ->get(['id', 'name', 'email', 'phone', 'role', 'category', 'status', 'created_at']);
+            ->get(['id', 'name', 'email', 'phone', 'role', 'category', 'registration_category', 'email_verified_at', 'status', 'created_at']);
 
         return response()->json(['data' => $rows]);
     }
@@ -131,6 +131,25 @@ class AdminAccountController extends Controller
             'message' => 'Data akun berhasil diperbarui',
             'data' => $row,
         ]);
+    }
+
+    public function verifyEmail(Request $request, string $id): JsonResponse
+    {
+        if (is_string($request->input('reason'))) $request->merge(['reason' => trim($request->input('reason'))]);
+        $data = $request->validate(['reason' => 'required|string|min:10|max:1000']);
+        $actor = $request->attributes->get('smartstop_user');
+        abort_unless($actor?->role === 'admin', 403);
+        $changed = DB::transaction(function () use ($id) {
+            $user = DB::table('users')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($user && $user->role === 'penumpang', 404, 'Akun penumpang tidak ditemukan.');
+            abort_unless(in_array($user->status, ['menunggu_verifikasi', 'aktif'], true), 409, 'Akun dinonaktifkan tidak dapat diaktifkan lewat verifikasi email.');
+            if ($user->email_verified_at) return false;
+            DB::table('users')->where('id', $id)->update(['email_verified_at' => now(), 'status' => 'aktif', 'updated_at' => now()]);
+            DB::table('email_otps')->where('user_id', $id)->where('purpose', 'register')->whereNull('used_at')->update(['used_at' => now()]);
+            return true;
+        });
+        if ($changed) \Illuminate\Support\Facades\Log::notice('Admin verified passenger email', ['admin_id' => $actor->id, 'user_id' => $id, 'reason' => $data['reason']]);
+        return response()->json(['message' => 'Email terverifikasi. Akun pelajar tetap memerlukan persetujuan kartu di menu Verifikasi Pendidikan.']);
     }
 
     public function destroy(string $id): JsonResponse

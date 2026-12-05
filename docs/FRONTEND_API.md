@@ -108,6 +108,18 @@ Referensi implementasi tersedia pada [panduan Snap](https://docs.midtrans.com/do
 
 ## Halaman pemesanan, pembayaran dan struk
 
+### Pemulihan OTP dan persetujuan akun
+
+Pendaftaran yang berhasil menyimpan akun selalu mengembalikan 201 dengan `requiresVerification=true`; `otp_sent` membedakan pengiriman berhasil dan gagal. Blade tetap mengarahkan ke `/verifikasi-email` jika SMTP gagal setelah akun tersimpan. Email yang sudah terdaftar juga diarahkan ke halaman ini untuk pemulihan, tanpa membuat akun kedua. Kesalahan validasi data tetap ditampilkan di formulir daftar.
+
+Pengiriman ulang tetap melalui `POST /api/auth/resend-verification`. Pengguna umum/pelajar yang emailnya belum diverifikasi dapat meminta kode berkali-kali dengan jeda 60 detik. Permintaan terlalu cepat menghasilkan 429 dan `Retry-After: 60`; kode terbaru membatalkan kode sebelumnya, berlaku lima menit dan hanya sekali pakai. Kegagalan kirim ditampilkan sebagai kegagalan, tidak sebagai sukses. Form kirim ulang dapat mengisi email langsung, termasuk saat sesi pendaftaran sudah hilang.
+
+Admin membuka **Kelola Akun → Verifikasi email**, memeriksa identitas dan mengisi alasan minimal 10 karakter. Endpoint `POST /api/admin/akun/{id}/verifikasi-email` hanya tersedia untuk admin bersesi dengan perlindungan origin/CSRF yang sama. Tindakan mencatat waktu verifikasi, membatalkan OTP registrasi yang belum digunakan, dan menulis admin ID, user ID serta alasan pada log audit aplikasi. Akun yang dinonaktifkan tidak dapat diaktifkan melalui tindakan ini.
+
+Email dan kartu pendidikan diperiksa terpisah. Sesudah email diverifikasi sendiri atau oleh admin, akun pelajar/mahasiswa tetap tidak dapat login sampai kartunya **Disetujui** melalui **Verifikasi Pendidikan**. Penolakan/pencabutan persetujuan turut menutup akses sesi lama. Pemeriksaan yang sama diterapkan pada login, API bersesi dan identitas halaman Blade. Akun umum dapat login setelah verifikasi email. Tidak ada pembuatan akun supir/admin melalui pendaftaran publik.
+
+Audit 5 Desember 2026 menguji pengiriman email sebenarnya menggunakan konfigurasi lokal dan penerima mengonfirmasi email masuk inbox. Tes otomatis juga mencakup kegagalan SMTP, redirect pendaftaran, pemulihan kirim ulang, permintaan berulang setelah jeda, penolakan kode lama, verifikasi manual admin, larangan akses non-admin, dan akun/sesi lama yang belum memenuhi persyaratan. Pengujian browser admin memakai database QA terpisah.
+
 Mode `SMARTSTOP_DATA_MODE=live` memakai tiga halaman Blade: `/tiket` untuk pemesanan Umum/Pelajar dan riwayat, `/pembayaran?order={id}` untuk metode dan status pembayaran, serta `/struk?order={id}` untuk kode per penumpang. Ketiganya memakai gaya `commerce.css`, komponen tahap yang sama, navbar mengikuti scroll, animasi masuk yang menghormati reduced motion, serta susunan satu kolom di HP. Mode demo tetap terpisah dari pesanan operasional.
 
 Rute, ID halte, jadwal, armada dan tarif mengikuti data backend. Daftar tujuan hanya menampilkan halte setelah asal pada arah rute tersebut. Query `arah`, `from`, `to`, `origin_id` dan `destination_id` tetap dapat mengisi pilihan perjalanan dari halaman layanan. Teman tanpa kode dikenai tarif umum; kode pendamping tetap memakai verifikasi akun teman melalui kontrak backend yang sudah ada. Ringkasan sebelum memesan merupakan perkiraan; setelah memesan, total dan rincian tiket selalu berasal dari respons API.

@@ -19,7 +19,8 @@ class WebIdentity
             try {
                 $user = DB::table('auth_sessions as s')->join('users as u', 'u.id', '=', 's.user_id')
                     ->where('s.token_hash', RequireSessionAuth::hashToken($token))->where('s.expires_at', '>', now())
-                    ->where('u.status', 'aktif')->first(['u.id', 'u.name', 'u.email', 'u.phone', 'u.role', 'u.category']);
+                    ->where('u.status', 'aktif')->first(['u.id', 'u.name', 'u.email', 'u.phone', 'u.role', 'u.category', 'u.registration_category', 'u.email_verified_at']);
+                if ($user && (($user->role === 'penumpang' && !$user->email_verified_at) || \App\Models\User::needsEducationApproval($user))) $user = null;
             } catch (\Throwable $error) {
                 report($error);
             }

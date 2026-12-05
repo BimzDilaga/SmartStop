@@ -30,7 +30,7 @@ class RequireSessionAuth
                 ->where('s.token_hash', self::hashToken($token))
                 ->where('s.expires_at', '>', now())
                 ->where('u.status', 'aktif')
-                ->select('u.id', 'u.name', 'u.email', 'u.phone', 'u.role', 'u.category', 'u.status')
+                ->select('u.id', 'u.name', 'u.email', 'u.phone', 'u.role', 'u.category', 'u.registration_category', 'u.email_verified_at', 'u.status')
                 ->first();
 
             if (!$user) {
@@ -39,6 +39,12 @@ class RequireSessionAuth
                 ], 401);
             }
 
+            if ($user->role === 'penumpang' && !$user->email_verified_at) {
+                return response()->json(['message' => 'Verifikasi email terlebih dahulu.'], 403);
+            }
+            if (\App\Models\User::needsEducationApproval($user)) {
+                return response()->json(['message' => 'Akun pendidikan menunggu persetujuan admin.'], 403);
+            }
             $request->attributes->set('smartstop_user', $user);
 
         } catch (\Throwable $e) {

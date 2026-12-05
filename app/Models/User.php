@@ -7,6 +7,14 @@ use Illuminate\Support\Facades\Hash;
 
 class User extends Authenticatable
 {
+    public static function needsEducationApproval(object $user): bool
+    {
+        return $user->role === 'penumpang'
+            && (in_array($user->registration_category ?? null, ['pelajar', 'mahasiswa'], true)
+                || in_array($user->category ?? null, ['pelajar', 'mahasiswa'], true))
+            && !\Illuminate\Support\Facades\DB::table('verifikasi_pendidikan')->where('user_id', $user->id)->where('status', 'Disetujui')->exists();
+    }
+
     protected $table = 'users';
 
     protected $fillable = [

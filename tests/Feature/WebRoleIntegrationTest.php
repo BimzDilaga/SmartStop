@@ -153,7 +153,7 @@ class WebRoleIntegrationTest extends TestCase
             'email' => 'pelajar.uji@gmail.com',
             'password' => 'Rahasia123!',
             'category' => 'pelajar',
-        ])->assertRedirect('/')->assertCookie('smartstop_session');
+        ])->assertSessionHasErrors('form');
 
         User::create([
             'name' => 'Umum Uji',
@@ -195,7 +195,7 @@ class WebRoleIntegrationTest extends TestCase
             'document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('kartu.png', $image)])->assertRedirect('/verifikasi-email');
         $this->postJson('/api/auth/login', ['email' => $email, 'password' => 'StudentPass123!', 'category' => 'pelajar'])->assertForbidden();
         $this->post('/akun/verify', ['email' => $email, 'otp' => $otp])->assertRedirect('/masuk');
-        $this->post('/akun/login', ['email' => $email, 'password' => 'StudentPass123!', 'category' => 'pelajar'])->assertRedirect('/');
+        $this->post('/akun/login', ['email' => $email, 'password' => 'StudentPass123!', 'category' => 'pelajar'])->assertSessionHasErrors('form');
         $student = User::where('email', $email)->firstOrFail();
         $verification = DB::table('verifikasi_pendidikan')->where('user_id', $student->id)->first();
         $this->assertSame('umum', $student->category);
@@ -206,7 +206,7 @@ class WebRoleIntegrationTest extends TestCase
         $this->get('/api/admin/verifikasi/'.$verification->id.'/dokumen')->assertOk();
         $this->putJson('/api/admin/verifikasi/'.$verification->id.'/revoke', ['revoke_reason' => 'Masa sekolah berakhir'])->assertOk();
         $this->assertSame('umum', $student->fresh()->category);
-        $this->post('/akun/login', ['email' => $email, 'password' => 'StudentPass123!', 'category' => 'pelajar'])->assertRedirect('/');
+        $this->post('/akun/login', ['email' => $email, 'password' => 'StudentPass123!', 'category' => 'pelajar'])->assertSessionHasErrors('form');
     }
 
     public function test_general_registration_otp_and_login_and_password_reset(): void

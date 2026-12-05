@@ -136,6 +136,8 @@ Route::put('/riwayat-pembelian/{id}/tiket/{code}/status', [
         // CRUD KELOLA AKUN
         // ==================================
 
+        Route::post('/akun/{id}/verifikasi-email', [AdminAccountController::class, 'verifyEmail']);
+
         Route::get('/akun', [
             AdminAccountController::class, 'index'
         ]);

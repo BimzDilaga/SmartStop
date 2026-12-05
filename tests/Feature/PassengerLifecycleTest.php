@@ -139,7 +139,8 @@ class PassengerLifecycleTest extends TestCase
         }
         $this->putJson('/api/admin/masukan/'.$feedback.'/status', ['status' => 'Diproses'])->assertOk();
         $this->putJson('/api/admin/masukan/'.$feedback.'/tanggapan', ['response' => 'Akan diperiksa'])->assertOk();
-        $this->putJson('/api/admin/tarif/umum', ['nominal' => 4500])->assertOk()->assertJsonPath('data.nominal', 4500);
+        $fareId = DB::table('tarif')->where('category', 'umum')->value('id');
+        $this->putJson('/api/admin/tarif/'.$fareId, ['label' => 'Umum', 'nominal' => 4500])->assertOk()->assertJsonPath('data.nominal', 4500);
         $info = ['id' => 'INFO-AUDIT', 'title' => 'Pengumuman uji', 'content' => 'Isi informasi', 'category' => 'Pengumuman', 'status' => 'Draf'];
         $this->postJson('/api/admin/informasi', $info)->assertCreated();
         $this->putJson('/api/admin/informasi/INFO-AUDIT', [...$info, 'status' => 'Dipublikasikan'])->assertOk();

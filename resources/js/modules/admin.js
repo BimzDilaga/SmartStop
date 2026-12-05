@@ -127,6 +127,8 @@ const schemas = {
             ['email', 'Email'],
             ['role', 'Peran'],
             ['category', 'Kategori'],
+            ['registration_category', 'Akun pendaftaran'],
+            ['email_verified_at', 'Email terverifikasi'],
             ['status', 'Status']
         ],
         fields: [
@@ -396,6 +398,8 @@ if (module === 'tarif') {
     const value = (row, key) =>
         key === 'nominal'
             ? money(row[key])
+            : key === 'email_verified_at'
+                ? (row[key] ? 'Sudah' : 'Belum')
             : key === 'verified'
                 ? (row[key] ? 'Diverifikasi' : 'Belum diverifikasi')
                 : row[key] ??
@@ -739,6 +743,8 @@ if (module === 'tarif') {
                             `
                             : ''
                         }
+                        ${module === 'akun' && !demo && row.role === 'penumpang' && !row.email_verified_at && ['aktif','menunggu_verifikasi'].includes(row.status)
+                            ? `<button class="service-text-button" type="button" data-verify-email="${e(row.id)}">Verifikasi email</button>` : ''}
 
                     </td>
                 </tr>
@@ -1557,6 +1563,28 @@ if (module === 'tarif') {
     document.querySelector(
         '[data-admin-tbody]'
     )?.addEventListener('click', event => {
+
+        const verifyButton=event.target.closest('[data-verify-email]');
+        if(verifyButton) {
+            const row=rows.find(item=>String(item.id)===verifyButton.dataset.verifyEmail);
+            if(!row)return;
+            let dialog=document.getElementById('admin-email-verification');
+            if(!dialog) {
+                dialog=document.createElement('dialog');dialog.id='admin-email-verification';dialog.className='picker-dialog';
+                dialog.setAttribute('aria-labelledby','admin-email-title');
+                dialog.innerHTML='<div class="picker-header"><div><h2 id="admin-email-title">Verifikasi email oleh admin</h2><p data-email-account></p></div></div><form style="padding:24px"><p>Pastikan identitas pemilik akun sudah diperiksa. Persetujuan kartu pelajar dilakukan terpisah di menu Verifikasi Pendidikan.</p><label class="ticket-field"><span>Alasan verifikasi manual (minimal 10 karakter)</span><textarea name="reason" required minlength="10" maxlength="1000" rows="3"></textarea></label><p role="status" data-email-error></p><div class="native-confirm-actions"><button type="button" class="admin-button secondary" data-email-cancel>Batal</button><button type="submit" class="admin-button">Konfirmasi verifikasi email</button></div></form>';
+                document.body.append(dialog);
+                dialog.querySelector('[data-email-cancel]').addEventListener('click',()=>closeDialog(dialog));
+                dialog.querySelector('form').addEventListener('submit',async event=>{
+                    event.preventDefault();const button=dialog.querySelector('[type=submit]');if(button.disabled)return;
+                    button.disabled=true;const error=dialog.querySelector('[data-email-error]');error.textContent='Menyimpan…';
+                    try {const result=await api('admin/akun/'+encodeURIComponent(dialog.dataset.account)+'/verifikasi-email',{method:'POST',body:{reason:dialog.querySelector('[name=reason]').value}});closeDialog(dialog);await load();toast(result.message);}
+                    catch(failure){error.textContent=failure.message;}finally{button.disabled=false;}
+                });
+            }
+            dialog.dataset.account=row.id;dialog.querySelector('[data-email-account]').textContent=row.name+' · '+row.email;
+            dialog.querySelector('form').reset();dialog.querySelector('[data-email-error]').textContent='';openDialog(dialog);return;
+        }
 
         const editButton = event.target.closest(
             '[data-admin-edit]'

@@ -147,15 +147,22 @@ class AuthController extends Controller
             throw $e;
         }
 
-        $this->otpService->createOTP($user->id, $email, 'register');
+        // Account creation has committed; delivery failure must still open verification.
+        $delivered = false;
+        try {
+            $delivered = $this->otpService->createOTP($user->id, $email, 'register');
+        } catch (\Throwable $error) {
+            report($error);
+        }
 
         return response()->json([
-            'message' => 'Registrasi berhasil. Silakan cek email untuk kode OTP verifikasi',
+            'message' => $delivered ? 'Registrasi berhasil. Silakan cek email untuk kode OTP verifikasi' : 'Akun sudah tersimpan, tetapi OTP belum terkirim. Minta kirim ulang di halaman verifikasi atau hubungi admin.',
             'data' => [
                 'id' => $user->id,
                 'email' => $email,
                 'category' => $user->category,
                 'requiresVerification' => true,
+                'otp_sent' => $delivered,
             ],
         ], 201);
     }
@@ -173,7 +180,7 @@ class AuthController extends Controller
         }
 
         $user = User::where('email', $email)
-            ->where('status', 'menunggu_verifikasi')
+            ->whereIn('status', ['menunggu_verifikasi', 'aktif'])->whereNull('email_verified_at')
             ->first(['id']);
 
         if (!$user) {
@@ -185,7 +192,7 @@ class AuthController extends Controller
         $valid = $this->otpService->verifyOTP($user->id, $otp, 'register', function () use ($user) {
             $affected = DB::table('users')
                 ->where('id', $user->id)
-                ->where('status', 'menunggu_verifikasi')
+                ->whereIn('status', ['menunggu_verifikasi', 'aktif'])->whereNull('email_verified_at')
                 ->update([
                     'status' => 'aktif',
                     'email_verified_at' => now(),
@@ -214,11 +221,11 @@ class AuthController extends Controller
         $email = $this->normalizeEmail($request->input('email'));
 
         $user = User::where('email', $email)
-            ->where('status', 'menunggu_verifikasi')
+            ->whereIn('status', ['menunggu_verifikasi', 'aktif'])->whereNull('email_verified_at')
             ->first(['id']);
 
-        if ($user) {
-            $this->otpService->createOTP($user->id, $email, 'register');
+        if ($user && !$this->otpService->createOTP($user->id, $email, 'register')) {
+            return response()->json(['message' => 'Tunggu 60 detik sejak permintaan OTP terakhir sebelum meminta lagi.'], 429)->header('Retry-After', '60');
         }
 
         return response()->json([
@@ -280,10 +287,18 @@ class AuthController extends Controller
             $user->save();
         }
 
+        if ($expectedRole === 'penumpang' && !$user->email_verified_at && in_array($user->status, ['aktif','menunggu_verifikasi'], true)) {
+            return response()->json(['message' => 'Email belum terverifikasi. Minta kirim ulang OTP atau hubungi admin.', 'data' => ['requiresVerification' => true]], 403);
+        }
+
         if ($user->status !== 'aktif') {
             return response()->json([
                 'message' => 'Akun belum aktif atau dinonaktifkan',
             ], 403);
+        }
+
+        if ($expectedRole === 'penumpang' && User::needsEducationApproval($user)) {
+            return response()->json(['message' => 'Email sudah diverifikasi. Akun Pelajar / Mahasiswa masih menunggu persetujuan kartu oleh admin.'], 403);
         }
 
         $token = bin2hex(random_bytes(32));
