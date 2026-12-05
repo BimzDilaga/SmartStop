@@ -134,6 +134,14 @@ Validasi revisi: 53 tes Laravel (671 assertions), 18 tes frontend dan build Vite
 
 ## Penghapusan permanen admin
 
+### Pembatalan tiket dan pratinjau kartu
+
+Riwayat Pembelian menampilkan **Batalkan tiket**, kemudian admin memilih penumpang pada detail pesanan, mengisi alasan dan mengonfirmasi. `POST /api/admin/riwayat-pembelian/{id}/tiket/{code}/batalkan` memerlukan sesi admin dan alasan 10–250 karakter. Operasi mengunci perjalanan, pesanan, pembayaran dan tiket dalam urutan yang sama dengan boarding/settlement. Tiket menjadi `cancelled` dengan status administrasi `done`; pesanan, tiket, nominal awal, pembayaran dan alasan tetap tersimpan. Pembatalan ulang aman dan tiket penumpang lain tidak berubah. Tiket `boarded`/`completed` tidak dapat dibatalkan melalui endpoint ini.
+
+Tiket lunas tetap memiliki catatan pembayaran lunas. Pembayaran online ditandai `needs_refund`; untuk tunai, kebutuhan tindak lanjut ditampilkan dari tiket batal yang sudah lunas. Fitur ini tidak mentransfer uang atau otomatis mengklaim refund selesai. Checkout ulang pesanan yang mengandung tiket batal ditolak. Settlement terlambat tidak mengaktifkan tiket batal kembali. Notifikasi partial refund tidak membatalkan tiket lain dalam grup dan tetap memerlukan rekonsiliasi operator; notifikasi refund penuh memakai alur provider yang sudah ada. Pengguna dapat melihat status masing-masing tiket pada struk.
+
+Verifikasi Pendidikan kini menampilkan foto JPG/PNG dari `GET /api/admin/verifikasi/{id}/pratinjau`, beserta **Lihat foto ukuran penuh** dan **Unduh kartu**. PDF memiliki tautan pratinjau tersendiri. Endpoint memakai otorisasi admin yang sama, mendekripsi dokumen di server, membatasi MIME dan memakai `private, no-store`, `nosniff` serta nama file aman. Endpoint unduhan lama tetap memakai attachment. Berkas tidak dipindahkan ke folder publik.
+
 DELETE pada /api/admin/akun/{id}, /halte/{id}, /rute/{id}, /kendaraan/{id}, /jadwal/{id}, dan /informasi/{id} menghapus baris database dalam transaksi. UI menampilkan Hapus dan meminta konfirmasi nama serta ID. Respons sukses diberikan setelah transaksi selesai. Permintaan ulang untuk ID yang sudah hilang menghasilkan 404.
 
 Penghapusan rute turut menghapus urutan haltenya. Penghapusan jadwal turut menghapus daftar hari. Penghapusan akun penumpang/supir turut menghapus dokumen pendidikan, masukan, notifikasi, kode pendamping, OTP dan sesi milik akun. Akun admin tidak dapat dihapus dari endpoint pengelolaan akun.

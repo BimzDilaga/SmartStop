@@ -100,6 +100,16 @@ class AdminVerificationController extends Controller
 
     public function document(string $id): Response|JsonResponse
     {
+        return $this->documentResponse($id, false);
+    }
+
+    public function preview(string $id): Response|JsonResponse
+    {
+        return $this->documentResponse($id, true);
+    }
+
+    private function documentResponse(string $id, bool $inline): Response|JsonResponse
+    {
         $document = DB::table('verifikasi_pendidikan')
             ->where('id', $id)
             ->first(['document_name', 'document_mime', 'document_data']);
@@ -126,9 +136,10 @@ class AdminVerificationController extends Controller
         }
         return response($contents, 200, [
             'Content-Type' => $document->document_mime,
-            'Content-Disposition' => "attachment; filename=\"{$safeName}\"",
+            'Content-Disposition' => ($inline ? 'inline' : 'attachment')."; filename=\"{$safeName}\"",
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; frame-ancestors 'self'; sandbox",
         ]);
     }
 

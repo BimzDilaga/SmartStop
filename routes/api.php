@@ -132,6 +132,7 @@ Route::get('/riwayat-pembelian/{id}/tiket', [
 Route::put('/riwayat-pembelian/{id}/tiket/{code}/status', [
     AdminPurchaseController::class, 'updateStatus'
 ])->whereNumber('id')->whereUuid('code');
+Route::post('/riwayat-pembelian/{id}/tiket/{code}/batalkan', [AdminPurchaseController::class, 'cancelTicket'])->whereNumber('id')->whereUuid('code');
         // ==================================
         // CRUD KELOLA AKUN
         // ==================================
@@ -340,6 +341,8 @@ Route::delete('/tarif/{id}', [
         Route::get('/verifikasi/{id}', [
             AdminVerificationController::class, 'show'
         ]);
+
+        Route::get('/verifikasi/{id}/pratinjau', [AdminVerificationController::class, 'preview']);
 
         Route::get('/verifikasi/{id}/dokumen', [
             AdminVerificationController::class, 'document'

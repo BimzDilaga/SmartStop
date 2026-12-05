@@ -1212,6 +1212,16 @@ if (module === 'tarif') {
             if (record && module === 'verifikasi') {
 
                 if (!demo) {
+                    const previewUrl='/api/admin/verifikasi/'+encodeURIComponent(record.id)+'/pratinjau';
+                    const isPhoto=['image/jpeg','image/png'].includes(record.document_mime);
+                    preview.insertAdjacentHTML('afterbegin', `<section class="admin-card-document"><h3>Kartu pelajar / mahasiswa</h3>${isPhoto ? `<a href="${previewUrl}" target="_blank" rel="noopener"><img src="${previewUrl}" alt="Kartu pendidikan yang diunggah pengguna" class="admin-student-card-photo"></a><p data-document-hint>Memuat foto kartu…</p>` : '<p>Dokumen kartu berformat PDF.</p>'}<a class="admin-button secondary" href="${previewUrl}" target="_blank" rel="noopener">${isPhoto ? 'Lihat foto ukuran penuh' : 'Lihat kartu (PDF)'}</a></section>`);
+                    const photo=preview.querySelector('.admin-student-card-photo');
+                    if(photo) {
+                        const hint=preview.querySelector('[data-document-hint]');
+                        photo.addEventListener('load',()=>{hint.hidden=true;},{once:true});
+                        photo.addEventListener('error',()=>{photo.hidden=true;hint.textContent='Foto belum dapat dimuat. Coba muat ulang atau unduh dokumen privat.';},{once:true});
+                        if(photo.complete && photo.naturalWidth > 0)hint.hidden=true;
+                    }
                     preview.insertAdjacentHTML('afterbegin', `
                         <a
                             class="admin-button secondary"
@@ -1219,7 +1229,7 @@ if (module === 'tarif') {
                             target="_blank"
                             rel="noopener"
                         >
-                            Buka dokumen privat
+                            Unduh kartu
                         </a>
                     `);
                 }

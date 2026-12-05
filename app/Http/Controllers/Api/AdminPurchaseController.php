@@ -321,6 +321,8 @@ class AdminPurchaseController extends Controller
                 'category',
 
                 'fare',
+                'payment_method',
+                'payment_status',
 
                 'status as operational_status',
 
@@ -354,6 +356,37 @@ class AdminPurchaseController extends Controller
     // ========================================
     // UPDATE STATUS OLEH ADMIN
     // ========================================
+
+    public function cancelTicket(Request $request, string $id, string $code): JsonResponse
+    {
+        if (is_string($request->input('reason'))) $request->merge(['reason'=>trim($request->input('reason'))]);
+        $data=$request->validate(['reason'=>'required|string|min:10|max:250']);
+        $actor=$request->attributes->get('smartstop_user');
+        abort_unless($actor?->role === 'admin',403);
+        $result=DB::transaction(function()use($id,$code,$data,$actor){
+            $reference=DB::table('pesanan')->where('id',$id)->first();
+            abort_unless($reference,404,'Pesanan tidak ditemukan.');
+            // Match the trip -> order -> payment -> ticket order used by settlement/boarding.
+            if($reference->trip_id) DB::table('perjalanan')->where('id',$reference->trip_id)->lockForUpdate()->first();
+            $order=DB::table('pesanan')->where('id',$id)->lockForUpdate()->first();
+            abort_if($order->trip_id !== $reference->trip_id,409,'Perjalanan berubah. Muat ulang sebelum membatalkan.');
+            $payment=DB::table('pembayaran')->where('order_id',$id)->lockForUpdate()->first();
+            $ticket=DB::table('tiket')->where('order_id',$id)->where('code',$code)->lockForUpdate()->first();
+            abort_unless($ticket,404,'Tiket tidak ditemukan pada pesanan ini.');
+            abort_if(in_array($ticket->status,['boarded','completed'],true),409,'Tiket sudah digunakan naik bus dan tidak dapat dibatalkan di sini.');
+            $refund=$ticket->payment_status === 'paid';
+            if($ticket->status === 'cancelled')return ['cancelled'=>true,'changed'=>false,'refund_required'=>$refund];
+            DB::table('tiket')->where('code',$code)->update([
+                'status'=>'cancelled','admin_status'=>'done','admin_status_basis'=>'cancelled',
+                'admin_status_reason'=>$data['reason'],'admin_status_updated_at'=>now(),'admin_status_updated_by'=>$actor->id,
+                'payment_status'=>$ticket->payment_method==='cash' && $ticket->payment_status==='pending'?'void':$ticket->payment_status,
+            ]);
+            if($refund && $payment)DB::table('pembayaran')->where('id',$payment->id)->update(['needs_refund'=>true,'updated_at'=>now()]);
+            return ['cancelled'=>true,'changed'=>true,'refund_required'=>$refund];
+        },5);
+        if($result['changed'])Log::notice('Admin membatalkan tiket',['admin_id'=>$actor->id,'order_id'=>$id,'ticket_hash'=>hash('sha256',$code),'reason'=>$data['reason'],'refund_required'=>$result['refund_required']]);
+        return response()->json(['message'=>$result['refund_required']?'Tiket dibatalkan. Pembayaran tetap tercatat lunas; pengembalian dana perlu ditindaklanjuti.':'Tiket dibatalkan. Riwayat tetap tersimpan.','data'=>$result])->header('Cache-Control','private, no-store');
+    }
 
     public function updateStatus(
         Request $request,
@@ -424,6 +457,8 @@ class AdminPurchaseController extends Controller
 
                 'Tiket tidak ditemukan.'
             );
+
+            abort_if($ticket->status === 'cancelled',409,'Tiket dibatalkan tidak dapat diaktifkan kembali melalui perubahan status.');
 
             // Waktu perubahan status.
 

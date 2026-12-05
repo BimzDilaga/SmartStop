@@ -8,6 +8,19 @@ import { locateBus, stationArrival, incomingBuses, stationBooking } from "../res
 import { wibDateTimeInput, evidenceError, buildFeedbackPayload, validateFeedbackDraft } from "../resources/js/domain/feedback.js";
 import { paymentView, ticketView } from "../resources/js/domain/paymentView.js";
 
+test('cancelling one paid passenger preserves usable tickets for the rest of the group', () => {
+  for(const method of ['cash','midtrans']) {
+    const order={payment:method==='midtrans'?{status:'paid',needs_refund:true}:null,tickets:[
+      {status:'cancelled',payment_status:'paid',payment_method:method},
+      {status:'reserved',payment_status:'paid',payment_method:method}
+    ]};
+    assert.equal(paymentView(order).refund,true);
+    assert.equal(ticketView(order.tickets[0],order).label,'Dibatalkan');
+    assert.equal(ticketView(order.tickets[1],order).label,'Siap diperiksa supir');
+    assert.equal(paymentView(order).canPay,false);
+  }
+});
+
 test('payment UI keeps pending online tickets unpaid and blocks expired or late payments', () => {
   const order = {payment:{status:'pending'},tickets:[{payment_method:'midtrans',payment_status:'pending',status:'reserved'}]};
   assert.equal(paymentView(order).allPaid,false);

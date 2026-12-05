@@ -14,6 +14,7 @@ class MidtransPayments
         $payment = DB::transaction(function () use ($orderId, $userId) {
             $order = DB::table('pesanan')->where('id', $orderId)->where('user_id', $userId)->lockForUpdate()->first();
             abort_unless($order, 404, 'Pesanan tidak ditemukan.');
+            abort_if(DB::table('tiket')->where('order_id',$orderId)->whereIn('status',['cancelled','expired'])->exists(),409,'Pesanan memuat tiket batal atau kedaluwarsa dan tidak dapat dibayar ulang.');
             $existing = DB::table('pembayaran')->where('order_id', $orderId)->first();
             if ($existing) {
                 return $existing;
@@ -78,6 +79,13 @@ class MidtransPayments
             abort_unless(($result['order_id'] ?? '') === $payment->provider_order_id
                 && preg_match('/^[0-9]+(?:\.0{1,2})?$/', $amount) && (int) $amount === (int) $payment->amount, 422, 'Identitas atau nominal pembayaran berbeda.');
             $providerStatus = $result['transaction_status'] ?? '';
+            if ($providerStatus === 'partial_refund') {
+                if ($payment->status === 'refunded') return;
+                // A refund for one cancelled passenger must not invalidate every
+                // other ticket on the same order. Reconciliation stays explicit.
+                DB::table('pembayaran')->where('id',$paymentId)->update(['needs_refund'=>true,'checked_at'=>now(),'updated_at'=>now()]);
+                return;
+            }
             $status = match ($providerStatus) {
                 'settlement' => 'paid',
                 'capture' => ($result['fraud_status'] ?? '') === 'accept' ? 'paid' : 'review',
@@ -103,7 +111,7 @@ class MidtransPayments
             DB::table('pembayaran')->where('id', $paymentId)->update([
                 'status' => $status, 'transaction_id' => $result['transaction_id'] ?? $payment->transaction_id,
                 'payment_type' => $result['payment_type'] ?? $payment->payment_type,
-                'needs_refund' => $payment->needs_refund || $late, 'checked_at' => now(), 'updated_at' => now(),
+                'needs_refund' => $status === 'refunded' ? false : ($payment->needs_refund || $late), 'checked_at' => now(), 'updated_at' => now(),
             ]);
             if ($status === 'paid') {
                 DB::table('tiket')->where('order_id', $order->id)->update(['payment_status' => 'paid']);

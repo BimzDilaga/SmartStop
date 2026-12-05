@@ -295,6 +295,7 @@ export function initPurchaseAdmin({ demo, ask }) {
                         >
                             Ubah status
                         </button>
+                        <button type="button" class="service-text-button danger" data-edit-ticket="${e(row.id)}">Batalkan tiket</button>
                     </td>
                 </tr>
             `).join('')
@@ -467,7 +468,7 @@ export function initPurchaseAdmin({ demo, ask }) {
                 <div class="service-section-heading">
                     <div>
                         <h2>Detail tiket #${e(orderId)}</h2>
-                        <p>Kelola status tiket penumpang.</p>
+                        <p>Kelola status atau batalkan tiket per penumpang. Riwayat pembayaran tetap disimpan.</p>
                     </div>
 
                     <button
@@ -509,7 +510,7 @@ export function initPurchaseAdmin({ demo, ask }) {
                                 : ''}
 
                         <form
-                            data-ticket-status-form
+                            data-ticket-status-form ${ticket.operational_status === 'cancelled' ? 'hidden' : ''}
                             data-code="${e(ticket.code)}"
                             data-order="${e(orderId)}"
                             data-current-status="${e(ticket.status)}"
@@ -565,6 +566,9 @@ export function initPurchaseAdmin({ demo, ask }) {
                             </button>
 
                         </form>
+                        <p>Pembayaran: <strong>${e(ticket.payment_status === 'paid' ? 'Lunas' : ticket.payment_status === 'refunded' ? 'Dana dikembalikan' : 'Belum lunas')}</strong></p>
+                        ${ticket.operational_status === 'cancelled' ? `<p>Alasan pembatalan: ${e(ticket.admin_status_reason || '—')}</p>${ticket.payment_status === 'paid' ? '<p>Pengembalian dana perlu ditindaklanjuti operator.</p>' : ''}` : ''}
+                        ${!['cancelled','boarded','completed'].includes(ticket.operational_status) ? `<form data-ticket-cancel-form data-order="${e(orderId)}" data-code="${e(ticket.code)}" class="admin-ticket-cancellation"><h4>Batalkan tiket</h4><p>${ticket.payment_status === 'paid' ? 'Tiket sudah lunas. Pembatalan tidak otomatis mengembalikan uang.' : 'Tiket tidak dapat dipakai naik bus setelah dibatalkan.'}</p><label class="ticket-field"><span>Alasan pembatalan</span><textarea name="reason" required minlength="10" maxlength="250" rows="2"></textarea></label><p class="native-admin-form-error" role="status" data-cancel-error></p><button class="admin-button secondary" type="submit">Batalkan tiket penumpang ini</button></form>` : ''}
 
                     </div>
                 `).join('')}
@@ -637,6 +641,21 @@ export function initPurchaseAdmin({ demo, ask }) {
     // ========================================
 
     detailPanel.addEventListener('submit', event => {
+        const cancellation=event.target.closest('[data-ticket-cancel-form]');
+        if(cancellation) {
+            event.preventDefault();if(savingStatus || !cancellation.reportValidity())return;
+            const reason=cancellation.querySelector('[name=reason]').value.trim(), error=cancellation.querySelector('[data-cancel-error]');
+            if(reason.length<10){error.textContent='Alasan minimal 10 karakter.';return;}
+            ask('Batalkan tiket penumpang ini? Tiket tidak bisa dipakai naik bus. Riwayat dan pembayaran tetap tercatat; dana tidak otomatis dikembalikan.',async()=>{
+                if(savingStatus || !cancellation.isConnected)return;savingStatus=true;
+                const button=cancellation.querySelector('[type=submit]');button.disabled=true;error.textContent='Membatalkan…';
+                try {
+                    const result=await api(`${endpoint}/${encodeURIComponent(cancellation.dataset.order)}/tiket/${encodeURIComponent(cancellation.dataset.code)}/batalkan`,{method:'POST',body:{reason}});
+                    toast(result.message);await load();await openTicketEditor(cancellation.dataset.order);
+                } catch(failure){error.textContent=failure.message;}finally{savingStatus=false;button.disabled=false;}
+            });
+            return;
+        }
         const form = event.target.closest(
             '[data-ticket-status-form]'
         );
