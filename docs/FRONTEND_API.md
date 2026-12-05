@@ -110,6 +110,8 @@ Referensi implementasi tersedia pada [panduan Snap](https://docs.midtrans.com/do
 
 ### Pemulihan OTP dan persetujuan akun
 
+`OTP_SECRET` dapat diisi terpisah. Jika kosong/tidak ada, `OtpService` menurunkan kunci HMAC khusus OTP dari `APP_KEY` menggunakan label `smartstop:email-otp:v1`; nilai rahasia tidak ditampilkan ke pengguna. `APP_KEY` tetap wajib dan harus stabil. Jangan mengganti kunci di tengah proses verifikasi: OTP yang dibuat dengan kunci lama tidak cocok dengan kunci baru. Audit lanjutan menemukan pengiriman SMTP langsung berhasil sementara permintaan web gagal sebelum pengiriman karena `OTP_SECRET` hilang; regresi kini menguji pendaftaran, pembuatan, pengiriman dan verifikasi OTP dengan konfigurasi tersebut, bukan hanya koneksi SMTP.
+
 Pendaftaran yang berhasil menyimpan akun selalu mengembalikan 201 dengan `requiresVerification=true`; `otp_sent` membedakan pengiriman berhasil dan gagal. Blade tetap mengarahkan ke `/verifikasi-email` jika SMTP gagal setelah akun tersimpan. Email yang sudah terdaftar juga diarahkan ke halaman ini untuk pemulihan, tanpa membuat akun kedua. Kesalahan validasi data tetap ditampilkan di formulir daftar.
 
 Pengiriman ulang tetap melalui `POST /api/auth/resend-verification`. Pengguna umum/pelajar yang emailnya belum diverifikasi dapat meminta kode berkali-kali dengan jeda 60 detik. Permintaan terlalu cepat menghasilkan 429 dan `Retry-After: 60`; kode terbaru membatalkan kode sebelumnya, berlaku lima menit dan hanya sekali pakai. Kegagalan kirim ditampilkan sebagai kegagalan, tidak sebagai sukses. Form kirim ulang dapat mengisi email langsung, termasuk saat sesi pendaftaran sudah hilang.

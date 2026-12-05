@@ -105,4 +105,24 @@ class OtpRecoveryTest extends TestCase
         Mail::shouldReceive('raw')->once();
         $this->postJson('/api/auth/resend-verification',['email'=>$user->email])->assertOk();
     }
+
+    public function test_missing_optional_otp_secret_still_generates_sends_and_verifies_a_real_registration_code(): void
+    {
+        config(['smartstop.otp_secret'=>'']);
+        $otp=null;
+        Mail::shouldReceive('raw')->once()->withArgs(function($body,$callback)use(&$otp){preg_match('/\b(\d{6})\b/',$body,$m);$otp=$m[1];return true;});
+        $this->postJson('/api/auth/register',['name'=>'Pendaftar tanpa secret','email'=>'missing-secret@example.test','password'=>'Password123!','category'=>'umum'])
+            ->assertCreated()->assertJsonPath('data.otp_sent',true);
+        $this->postJson('/api/auth/verify-email',['email'=>'missing-secret@example.test','otp'=>$otp])->assertOk();
+        $this->post('/akun/login',['email'=>'missing-secret@example.test','password'=>'Password123!','category'=>'umum'])->assertRedirect('/');
+        $service=app(\App\Services\OtpService::class);
+        $first=$service->hashOTP(1,'register','123456');
+        $this->assertSame($first,$service->hashOTP(1,'register','123456'));
+        $this->assertNotSame($first,$service->hashOTP(1,'reset_password','123456'));
+        config(['app.key'=>'another-application-key']);
+        $this->assertNotSame($first,$service->hashOTP(1,'register','123456'));
+        config(['app.key'=>'']);
+        $this->expectException(\RuntimeException::class);
+        $service->hashOTP(1,'register','123456');
+    }
 }

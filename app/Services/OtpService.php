@@ -15,7 +15,13 @@ class OtpService
     {
         $secret = (string) config('smartstop.otp_secret');
         if ($secret === '') {
-            throw new RuntimeException('OTP_SECRET belum diisi di .env');
+            $appKey = (string) config('app.key');
+            if ($appKey === '') {
+                throw new RuntimeException('APP_KEY belum tersedia untuk keamanan OTP.');
+            }
+            // Purpose-separated derivation keeps OTP hashes keyed and stable
+            // when a team's .env has APP_KEY but no optional OTP_SECRET.
+            $secret = hash_hmac('sha256', 'smartstop:email-otp:v1', $appKey);
         }
 
         return hash_hmac('sha256', "{$userId}:{$purpose}:{$otp}", $secret);
