@@ -20,6 +20,8 @@ use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\TicketController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\AdminPurchaseController;
+
 
 
 // ==========================================
@@ -115,7 +117,21 @@ Route::prefix('admin')
             AdminDashboardController::class, 'index'
         ]);
 
+// ==================================
+// RIWAYAT PEMBELIAN
+// ==================================
 
+Route::get('/riwayat-pembelian', [
+    AdminPurchaseController::class, 'index'
+]);
+
+Route::get('/riwayat-pembelian/{id}/tiket', [
+    AdminPurchaseController::class, 'tickets'
+])->whereNumber('id');
+
+Route::put('/riwayat-pembelian/{id}/tiket/{code}/status', [
+    AdminPurchaseController::class, 'updateStatus'
+])->whereNumber('id')->whereUuid('code');
         // ==================================
         // CRUD KELOLA AKUN
         // ==================================

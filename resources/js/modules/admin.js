@@ -1,6 +1,10 @@
 import { api, context, escapeHtml as e, money, toast, errorBox } from '../lib/http.js';
 import { openDialog, closeDialog } from './site.js';
 import { initFareAdmin } from './admin-fares.js';
+import {
+    initPurchaseAdmin,
+    initPurchaseSummary
+} from './admin-purchases.js';
 
 const field = (name, label, type = 'text', options = null, required = true) => ({
     name, label, type, options, required
@@ -321,6 +325,15 @@ export function initAdmin() {
         }
     });
 
+if (module === 'riwayat-pembelian') {
+    initPurchaseAdmin({
+        demo,
+        ask
+    });
+
+    return;
+}
+
 if (module === 'tarif') {
     initFareAdmin({
         demo,
@@ -516,6 +529,8 @@ if (module === 'tarif') {
 
                     </div>
                 `;
+
+                              initPurchaseSummary({ demo });
 
                 return;
             }

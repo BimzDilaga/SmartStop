@@ -363,3 +363,62 @@
         transition: none;
     }
 }
+/* ========================================
+   RIWAYAT PEMBELIAN SMARTSTOP
+======================================== */
+
+body[data-admin-module="riwayat-pembelian"] .admin-content {
+    max-width: 100%;
+}
+
+body[data-admin-module="riwayat-pembelian"] .native-admin-card {
+    min-width: 0;
+}
+
+body[data-admin-module="riwayat-pembelian"] .native-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+body[data-admin-module="riwayat-pembelian"] .native-admin-table {
+    width: max-content;
+    min-width: 100%;
+    table-layout: auto;
+}
+
+body[data-admin-module="riwayat-pembelian"] .native-admin-table th,
+body[data-admin-module="riwayat-pembelian"] .native-admin-table td {
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+    padding: 18px 20px;
+    vertical-align: middle;
+}
+
+.purchase-ticket-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    margin: 2px;
+}
+
+.purchase-ticket-pending {
+    background: #fff4dc;
+    color: #b7791f;
+}
+
+.purchase-ticket-active {
+    background: #e8f1ff;
+    color: #2563eb;
+}
+
+.purchase-ticket-completed {
+    background: #e7f7ed;
+    color: #15803d;
+}
